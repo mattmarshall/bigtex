@@ -1,0 +1,115 @@
+== tripin.log
+1c1
+< This is TeX, Version 3.141592653 (INITEX)  4 JUL 1776 12:00
+---
+> This is pdfTeX, Version 3.141592653-2.6-1.40.29 (INITEX)  4 JUL 1776 12:00
+451,453c451,453
+< 1326 strings of total length 23633
+< 471 memory locations dumped; current usage is 96&278
+< 341 multiletter control sequences
+---
+> 2077 strings of total length 35791
+> 472 memory locations dumped; current usage is 96&279
+> 495 multiletter control sequences
+464a465,466
+> 0 words of pdfTeX memory
+> 0 indirect objects
+== trip.log
+1c1
+< This is TeX, Version 3.141592653 (preloaded format=trip 1776.7.4)  4 JUL 1776 12:00
+---
+> This is pdfTeX, Version 3.141592653-2.6-1.40.29 (preloaded format=trip 1776.7.4)  4 JUL 1776 12:00
+73c73
+< Memory usage before: 159&313; after: 102&278; still untouched: 1613
+---
+> Memory usage before: 159&314; after: 102&279; still untouched: 1612
+642c642
+< Memory usage before: 747&484; after: 581&481; still untouched: 1492
+---
+> Memory usage before: 747&485; after: 581&482; still untouched: 1491
+815c815
+< Memory usage before: 475&470; after: 290&466; still untouched: 1473
+---
+> Memory usage before: 475&471; after: 290&467; still untouched: 1472
+915c915
+< Memory usage before: 218&459; after: 149&458; still untouched: 1473
+---
+> Memory usage before: 218&460; after: 149&459; still untouched: 1472
+1070c1070
+< Memory usage before: 118&328; after: 102&328; still untouched: 1473
+---
+> Memory usage before: 118&329; after: 102&329; still untouched: 1472
+1511c1511
+< Memory usage before: 990&376; after: 584&370; still untouched: 735
+---
+> Memory usage before: 990&377; after: 584&371; still untouched: 735
+2190c2190
+< Memory usage before: 950&531; after: 546&448; still untouched: 706
+---
+> Memory usage before: 950&532; after: 546&449; still untouched: 706
+2576c2576
+< Memory usage before: 339&413; after: 236&405; still untouched: 706
+---
+> Memory usage before: 339&414; after: 236&406; still untouched: 706
+2652c2652
+< cm, mm, dd, cc, bp, or sp; but yours is a new one!
+---
+> cm, mm, dd, cc, nd, nc, bp, or sp; but yours is a new one!
+3617c3617
+< Memory usage before: 2170&521; after: 1181&459; still untouched: 175
+---
+> Memory usage before: 2170&522; after: 1181&460; still untouched: 175
+3952c3952
+< Memory usage before: 640&415; after: 397&410; still untouched: 175
+---
+> Memory usage before: 640&416; after: 397&411; still untouched: 175
+4054c4054
+< Memory usage before: 235&401; after: 178&399; still untouched: 175
+---
+> Memory usage before: 235&402; after: 178&400; still untouched: 175
+4507c4507
+< Memory usage before: 651&432; after: 417&418; still untouched: 175
+---
+> Memory usage before: 651&433; after: 417&419; still untouched: 175
+4829c4829
+< Memory usage before: 776&458; after: 464&452; still untouched: 175
+---
+> Memory usage before: 776&459; after: 464&453; still untouched: 175
+6597c6597
+< Memory usage before: 819&428; after: 720&426; still untouched: 175
+---
+> Memory usage before: 819&429; after: 720&427; still untouched: 175
+7157c7157
+< Memory usage before: 895&439; after: 290&420; still untouched: 175
+---
+> Memory usage before: 895&440; after: 290&421; still untouched: 175
+7290c7290
+< Memory usage before: 334&431; after: 292&418; still untouched: 175
+---
+> Memory usage before: 334&432; after: 292&419; still untouched: 175
+7298,7299c7298,7299
+<  47 strings out of 1674
+<  253 string characters out of 8367
+---
+>  48 strings out of 1523
+>  328 string characters out of 14209
+7301c7301
+<  372 multiletter control sequences out of 2100
+---
+>  526 multiletter control sequences out of 2100
+== trip.fot
+1,3c1,2
+< This is TeX, Version 3.141592653 (INITEX)
+< ** &trip  trip 
+< (trip.tex ##
+---
+> This is pdfTeX, Version 3.141592653-2.6-1.40.29 (INITEX)
+> **(trip.tex ##
+17c16
+< Memory usage before: 159&313; after: 102&278; still untouched: 1613
+---
+> Memory usage before: 159&314; after: 102&279; still untouched: 1612
+75c74
+< Memory usage before: 334&431; after: 292&418; still untouched: 175
+---
+> Memory usage before: 334&432; after: 292&419; still untouched: 175

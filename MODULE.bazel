@@ -1,0 +1,138 @@
+"""bigtex: TeX, e-TeX, pdfTeX and LaTeX in Rust, translated by the build from
+Knuth's WEB and from TeX Live's C and C++. See README.md.
+"""
+
+module(
+    name = "rules_texlive",
+    version = "0.0.1",
+    compatibility_level = 1,
+)
+
+bazel_dep(name = "platforms", version = "0.0.10")
+bazel_dep(name = "bazel_skylib", version = "1.7.1")
+bazel_dep(name = "rules_cc", version = "0.0.9")
+bazel_dep(name = "rules_lean", version = "0.7.2")
+
+# rules_lang is the public packaging of Polyglot, whose source is private. Its
+# atlas of compiled Lean modules has the translator from WEB to Rust (`Web`,
+# `PascalH`, `Polyglot.Rust.Builders`), and `c_to_rust` is the translator from C
+# and C++ to Rust. The Lean toolchain is pinned to v4.30.0-rc2 to match the
+# atlas, because oleans only load in the version that wrote them.
+bazel_dep(name = "rules_lang", version = "0.8.0")
+
+# rules_rust builds the translated programs, and `json_to_rust`, which prints the
+# Rust syntax trees that the translator writes.
+bazel_dep(name = "rules_rust", version = "0.70.0")
+
+# crate_universe for `json_to_rust`'s deps (syn, syn-serde, serde,
+# serde_json with `unbounded_depth`, serde_stacker, prettyplease).
+# isolate=True so we don't collide with consumer-side `crates`
+# universes.
+crate = use_extension(
+    "@rules_rust//crate_universe:extension.bzl",
+    "crate",
+    isolate = True,
+)
+crate.spec(
+    features = [
+        "full",
+        "visit",
+        "visit-mut",
+        "extra-traits",
+    ],
+    package = "syn",
+    version = "2",
+)
+crate.spec(
+    features = ["json"],
+    package = "syn-serde",
+    version = "0.3",
+)
+crate.spec(
+    package = "serde",
+    version = "1",
+)
+crate.spec(
+    features = ["unbounded_depth"],
+    package = "serde_json",
+    version = "1",
+)
+crate.spec(
+    package = "serde_stacker",
+    version = "0.1",
+)
+crate.spec(
+    package = "prettyplease",
+    version = "0.2",
+)
+crate.spec(
+    package = "proc-macro2",
+    version = "1",
+)
+crate.spec(
+    package = "quote",
+    version = "1",
+)
+crate.from_specs(name = "tex_rust_crates")
+use_repo(crate, "tex_rust_crates")
+
+# Fetch base CWEB 4.12.2 as @cweb (ctangle + cweave built by the overlay).
+cweb = use_extension("//cweb:extensions.bzl", "cweb")
+use_repo(cweb, "cweb")
+
+# Real TeX-engine WEB sources (pinned) for exercising the web_* rules on
+# genuine input. Dev-only: consumers don't fetch these.
+engine = use_extension("//engine:extensions.bzl", "engine", dev_dependency = True)
+use_repo(
+    engine,
+    "engine_dvitype_web",
+    "engine_mf_web",
+    "engine_pdftex_2023_web",
+    "engine_pdftex_web",
+    "engine_pltotf_web",
+    "engine_tangle_ch",
+    "engine_tangle_web",
+    "engine_tex_web",
+    "engine_tftopl_web",
+    "engine_weave_web",
+    # LaTeX's documented sources, which //engine/latex builds a format from.
+    "engine_latex_sources",
+    # The C and C++ of pdfTeX, which //rust/texlive_c translates.
+    "engine_pdftex_c",
+    # TRIP test artifacts (Knuth's TeX torture test).
+    "engine_trip1_in",
+    "engine_trip2_in",
+    "engine_trip_diffs",
+    "engine_trip_fot",
+    "engine_trip_log",
+    "engine_trip_pl",
+    "engine_trip_tex",
+    "engine_trip_typ",
+    "engine_tripin_log",
+    "engine_tripos_tex",
+    # A font for the test of TeX Live's sizes.
+    "engine_cmr10_tfm",
+    # e-TeX's change file and the e-TRIP test.
+    "engine_etex_ch",
+    "engine_etrip2_in",
+    "engine_etrip3_in",
+    "engine_etrip_fot",
+    "engine_etrip_log",
+    "engine_etrip_out",
+    "engine_etrip_pl",
+    "engine_etrip_tex",
+    "engine_etrip_typ",
+    "engine_etripin_log",
+)
+
+# Dep-free Lean toolchain (core only) for the Lean-authoritative WEB model.
+lake = use_extension("@rules_lean//lean:lake.bzl", "lake")
+lake.workspace(
+    name = "cweb_lean_ws",
+    lake_manifest = "//lean:lake-manifest.json",
+    lakefile = "//lean:lakefile.lean",
+    lean_toolchain = "//lean:lean-toolchain",
+)
+use_repo(lake, "cweb_lean_ws")
+
+register_toolchains("@cweb_lean_ws//:lean_toolchain_def")

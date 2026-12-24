@@ -1,0 +1,2 @@
+# The web_tangle / web_apply_changes rules live in defs.bzl.
+exports_files(["defs.bzl"])

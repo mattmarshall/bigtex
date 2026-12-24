@@ -1,0 +1,15 @@
+== big.log
+1c1
+< This is TeX, Version 3.141592653 (TeX Live 2023/Debian) (INITEX)  22 DEC 2026 15:54
+---
+> This is pdfTeX, Version 3.141592653-2.6-1.40.29 (INITEX)  9 SEP 2001 01:46
+5,8c5,8
+<  20314 strings out of 498653
+<  190962 string characters out of 6225519
+<  229098 words of memory out of 5000000
+<  20630 multiletter control sequences out of 15000+600000
+---
+>  20316 strings out of 497945
+>  191035 string characters out of 6214748
+>  229099 words of memory out of 5000000
+>  20784 multiletter control sequences out of 615000

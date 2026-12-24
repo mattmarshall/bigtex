@@ -1,0 +1,14 @@
+% A TrueType font, in part and as a whole, and a bitmap font. Both take the place
+% of fonts of Computer Modern, whose metrics they get.
+\pdfoutput=1 \pdfsuppressptexinfo=1
+\input plain
+\pdfmapfile{} \pdfgentounicode=1 \pdfpkresolution=600
+\pdfmapline{=cmr10 LiberationSerif-Italic <lm-ec.enc <LiberationSerif-Italic.ttf}
+\pdfmapline{=cmr7 LiberationSerif-Italic <<LiberationSerif-Italic.ttf}
+\pdfglyphtounicode{a}{0061}
+Some words in a TrueType font, of which only their letters are in the file.
+
+\sevenrm All of the same font.
+
+{\it Bitmap letters.}
+\bye

@@ -1,0 +1,15 @@
+== big.log
+1c1
+< This is TeX, Version 3.141592653 (TeX Live 2023/Debian) (INITEX)  22 DEC 2026 15:54
+---
+> This is TeX, Version 3.141592653 (INITEX)  9 SEP 2001 01:46
+5,6c5,6
+<  20314 strings out of 498653
+<  190962 string characters out of 6225519
+---
+>  20315 strings out of 498697
+>  190960 string characters out of 6226453
+8c8
+<  20630 multiletter control sequences out of 15000+600000
+---
+>  20630 multiletter control sequences out of 615000

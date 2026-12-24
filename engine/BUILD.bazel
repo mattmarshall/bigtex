@@ -1,0 +1,45 @@
+"""Exercise the `web_*` rules on real TeX-engine WEB sources (fetched, pinned).
+
+`@engine_tangle_web` / `@engine_tangle_ch` come from the `engine` module
+extension (TeX-Live/pdftex @ a pinned commit).
+"""
+
+load("//web:defs.bzl", "web_apply_changes", "web_tangle")
+
+# What the tests of //engine/tex and //engine/etex use to compare with master
+# files.
+exports_files(
+    ["compare.sh"],
+    visibility = ["//engine:__subpackages__"],
+)
+
+# Apply the real web2c change file to the real WEB source (line-based patch).
+web_apply_changes(
+    name = "tangle_merged",
+    src = "@engine_tangle_web//file",
+    out = "tangle.merged.web",
+    changes = ["@engine_tangle_ch//file"],
+)
+
+# Tangle the real WEB source to its Pascal program text.
+web_tangle(
+    name = "tangle_pas",
+    src = "@engine_tangle_web//file",
+    out = "tangle.pas",
+)
+
+sh_test(
+    name = "engine_apply_changes_test",
+    size = "small",
+    srcs = ["check_merged.sh"],
+    args = ["$(rootpath :tangle_merged)"],
+    data = [":tangle_merged"],
+)
+
+sh_test(
+    name = "engine_tangle_test",
+    size = "small",
+    srcs = ["check_pas.sh"],
+    args = ["$(rootpath :tangle_pas)"],
+    data = [":tangle_pas"],
+)

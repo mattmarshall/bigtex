@@ -1,0 +1,71 @@
+"""The C and C++ of TeX Live's pdfTeX as Rust, for //rust/programs:pdftex.
+
+pdfTeX is not only WEB. Its PDF files come from about 9,400 lines of C: fonts,
+images, compression, object tables, regular expressions, color stacks. Pages of
+other PDF files come from xpdf 4.04, in C++. pdftex_c.rs is all that, and the parts
+of libpng, zlib and libmd5 that it uses, translated by Polyglot's reader of whole C
+and C++ programs, which rules_lang has as `c_to_rust`. One function is one method of
+the translated TeX, and it has no `unsafe`: what C can point to is in the explicit
+memory of memory.rs, where an access outside a block, or after `free`, stops the
+program.
+
+Like pdfTeX, xpdf is under the GNU General Public License.
+"""
+
+load("@rules_cc//cc:defs.bzl", "cc_library")
+load("@rules_lang//rules/c:to_rust.bzl", "c_to_rust")
+
+package(default_visibility = ["//rust/programs:__pkg__"])
+
+# TeX's variables and routines, which the C uses. The TRIP program has the smaller
+# types, and the C has a conversion wherever that makes a difference, so one
+# translation fits all four pdfTeX programs.
+genrule(
+    name = "tex",
+    srcs = ["//lean:pdftex_trip_rust_json"],
+    outs = ["tex.rs"],
+    cmd = "$(execpath //rust/json_to_rust) $< > $@",
+    tools = ["//rust/json_to_rust"],
+)
+
+cc_library(
+    name = "headers",
+    hdrs = glob([
+        "config/**/*.h",
+        "web2c/*.h",
+    ]),
+    includes = [
+        "config",
+        "web2c",
+    ],
+)
+
+c_to_rust(
+    name = "pdftex_c",
+    srcs = ["@engine_pdftex_c//:pdftex"],
+    # do not sort: the program is the first output, the memory the second
+    outs = [
+        "pdftex_c.rs",
+        "memory.rs",
+    ],
+    defines = [
+        "_GNU_SOURCE",
+        "__NO_CTYPE",
+        "pdfTeX",
+        # xpdf without its programs, as TeX Live builds it.
+        "PDF_PARSER_ONLY",
+    ],
+    inputs = {
+        ":tex": "tex",
+        "//rust/programs:clock.rs": "clock",
+        "//rust/programs:pdftex_externals.rs": "externals",
+        "//rust/programs:regex.rs": "regex",
+        "//rust/programs:search.rs": "search",
+    },
+    library_srcs = ["@engine_pdftex_c//:libraries"],
+    lower = "lower.mjs",
+    deps = [
+        ":headers",
+        "@engine_pdftex_c//:headers",
+    ],
+)

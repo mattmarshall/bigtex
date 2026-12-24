@@ -1,0 +1,183 @@
+== tripin.log
+2c2,3
+< **\input trip
+---
+> entering extended mode
+> ***\input trip
+36,41d36
+< ! Bad register code (256).
+< l.29 ...{1} \toksdef\tokens=256 
+<                                 \show\errorstopmode
+< A register number must be between 0 and 255.
+< I changed this one to zero.
+< 
+452,453c447,448
+< 472 memory locations dumped; current usage is 96&279
+< 495 multiletter control sequences
+---
+> 510 memory locations dumped; current usage is 134&279
+> 565 multiletter control sequences
+== trip.log
+2,3c2,4
+< ** &trip  trip
+< (trip.tex ##
+---
+> entering extended mode
+> **&trip \toksdef\tokens=0 \input trip
+>  (trip.tex
+73c74
+< Memory usage before: 159&314; after: 102&279; still untouched: 1612
+---
+> Memory usage before: 159&314; after: 102&279; still untouched: 710
+642c643
+< Memory usage before: 747&485; after: 581&482; still untouched: 1491
+---
+> Memory usage before: 747&485; after: 581&482; still untouched: 589
+815c816
+< Memory usage before: 475&471; after: 290&467; still untouched: 1472
+---
+> Memory usage before: 475&471; after: 290&467; still untouched: 570
+915c916
+< Memory usage before: 218&460; after: 149&459; still untouched: 1472
+---
+> Memory usage before: 218&460; after: 149&459; still untouched: 570
+1070c1071
+< Memory usage before: 118&329; after: 102&329; still untouched: 1472
+---
+> Memory usage before: 118&329; after: 102&329; still untouched: 570
+1511c1512
+< Memory usage before: 990&377; after: 584&371; still untouched: 735
+---
+> Memory usage before: 990&377; after: 584&371; still untouched: 570
+1769d1769
+< {restoring \fam=-1}
+1779d1778
+< {restoring \displayindent=0.0pt}
+1833d1831
+< {restoring \fam=-1}
+2136c2134
+< .\hbox(0.0+0.0)x0.0, shifted 50.0
+---
+> .\hbox(0.0+0.0)x0.0, shifted 50.0, display
+2139c2137
+< .\hbox(0.0+0.0)x0.0, shifted 100.0
+---
+> .\hbox(0.0+0.0)x0.0, shifted 100.0, display
+2190c2188
+< Memory usage before: 950&532; after: 546&449; still untouched: 706
+---
+> Memory usage before: 950&532; after: 546&449; still untouched: 541
+2571c2569
+< .\hbox(0.0+0.0)x15.0, glue set 0.1875, shifted 5.0
+---
+> .\hbox(0.0+0.0)x15.0, glue set 0.1875, shifted 5.0, display
+2576c2574
+< Memory usage before: 339&414; after: 236&406; still untouched: 706
+---
+> Memory usage before: 339&414; after: 236&406; still untouched: 541
+2836d2833
+< {restoring current font=\ip}
+3224d3220
+< {restoring \fam=-1}
+3373c3369
+< .\hbox(68.26251+98.15005)x19.0, glue set - 1.0, shifted 9.0
+---
+> .\hbox(68.26251+98.15005)x19.0, glue set - 1.0, shifted 9.0, display
+3558c3554
+< .\hbox(20.5+50.80002)x8.27895, shifted 19.72105
+---
+> .\hbox(20.5+50.80002)x8.27895, shifted 19.72105, display
+3617c3613
+< Memory usage before: 2170&522; after: 1181&460; still untouched: 175
+---
+> Memory usage before: 2170&522; after: 1181&460; still untouched: 133
+3767d3762
+< {restoring \fam=-1}
+3840d3834
+< {restoring \fam=-1}
+3896c3890
+< ..\hbox(12.0+4.0)x8.1778
+---
+> ..\hbox(12.0+4.0)x8.1778, display
+3918c3912
+< ..\hbox(0.0+13.00002)x-0.1778, glue set - 57.67767fil
+---
+> ..\hbox(0.0+13.00002)x-0.1778, glue set - 57.67767fil, display
+3926c3920
+< ....\hbox(7.0+1.0)x5.0, shifted 47.5
+---
+> ....\hbox(7.0+1.0)x5.0, shifted 47.5, display
+3952c3946
+< Memory usage before: 640&416; after: 397&411; still untouched: 175
+---
+> Memory usage before: 640&416; after: 397&411; still untouched: 133
+4012d4005
+< {restoring \fam=-1}
+4048c4041
+< .\hbox(0.0+0.0)x1009.0, shifted 7227.0
+---
+> .\hbox(0.0+0.0)x1009.0, shifted 7227.0, display
+4052c4045
+< .\hbox(0.0+0.0)x-7127.0, shifted 7227.0
+---
+> .\hbox(0.0+0.0)x-7127.0, shifted 7227.0, display
+4054c4047
+< Memory usage before: 235&402; after: 178&400; still untouched: 175
+---
+> Memory usage before: 235&402; after: 178&400; still untouched: 133
+4507c4500
+< Memory usage before: 651&433; after: 417&419; still untouched: 175
+---
+> Memory usage before: 651&433; after: 417&419; still untouched: 133
+4829c4822
+< Memory usage before: 776&459; after: 464&453; still untouched: 175
+---
+> Memory usage before: 776&459; after: 464&453; still untouched: 133
+4846c4839
+< I'll pretend you didn't say \long or \outer or \global.
+---
+> I'll pretend you didn't say \long or \outer or \global or \protected.
+6597c6590
+< Memory usage before: 819&429; after: 720&427; still untouched: 175
+---
+> Memory usage before: 819&429; after: 720&427; still untouched: 133
+7157c7150
+< Memory usage before: 895&440; after: 290&421; still untouched: 175
+---
+> Memory usage before: 895&440; after: 290&421; still untouched: 133
+7290c7283
+< Memory usage before: 334&432; after: 292&419; still untouched: 175
+---
+> Memory usage before: 334&432; after: 292&419; still untouched: 133
+7293a7287,7289
+> 
+> ### semi simple group (level 1) entered at line 429 (begingroup)
+> ### bottom level
+7300,7301c7296,7297
+<  2825 words of memory out of 3000
+<  526 multiletter control sequences out of 2100
+---
+>  2867 words of memory out of 3000
+>  596 multiletter control sequences out of 2100
+7304c7300
+<  7i,7n,9p,113b,38s stack positions out of 200i,40n,60p,500b,600s
+---
+>  7i,7n,9p,136b,40s stack positions out of 200i,40n,60p,500b,600s
+== trip.fot
+2c2,3
+< **(trip.tex ##
+---
+> **entering extended mode
+> ## (trip.tex
+16c17
+< Memory usage before: 159&314; after: 102&279; still untouched: 1612
+---
+> Memory usage before: 159&314; after: 102&279; still untouched: 710
+74c75
+< Memory usage before: 334&432; after: 292&419; still untouched: 175
+---
+> Memory usage before: 334&432; after: 292&419; still untouched: 133
+76a78,80
+> 
+> ### semi simple group (level 1) entered at line 429 (begingroup)
+> ### bottom level

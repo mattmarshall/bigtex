@@ -1,0 +1,100 @@
+"""Knuth's programs as safe Rust, translated from their WEB sources.
+
+    bazel build //rust/programs:all
+    bazel test //engine/tex:trip_test
+
+`tex` is tex.web with TeX Live's sizes (engine/tex/tex.ch), and `tex_trip` is
+the INITEX that the TRIP test asks for. `etex` is tex.web with TeX Live's
+etex.ch; `etex_trip` and `etex_etrip` are the two versions of it that the
+e-TRIP test asks for, the first with Knuth's single-precision glue and the
+second with TeX Live's. `pdftex`, `pdftex_trip` and `pdftex_etrip` are the same
+three of pdftex.web. Which change files each one has is in //lean:BUILD.bazel.
+"""
+
+load("//web:rust.bzl", "web_rust_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "prelude.rs",
+    # //rust/texlive_c reads these, to know what is not in the C.
+    "clock.rs",
+    "pdftex_externals.rs",
+    "regex.rs",
+    "search.rs",
+])
+
+# What a TeX for everyday use has in Rust by hand: the clock and the search for
+# files.
+[
+    web_rust_binary(
+        name = name,
+        srcs = [
+            "clock.rs",
+            "search.rs",
+            "tex_externals.rs",
+        ],
+        json = "//lean:{}_rust_json".format(name),
+        main = "tex.rs",
+    )
+    for name in [
+        "tex",
+        "etex",
+    ]
+]
+
+# pdfTeX has more: the C of TeX Live's pdfTeX, translated too, and in
+# pdftex_externals.rs what joins the two. pdftex_2023 is the pdfTeX of TeX Live
+# 2023, for tests.
+[
+    web_rust_binary(
+        name = name,
+        # do not sort: the files are joined in this order, and a macro comes before its use
+        srcs = [
+            "clock.rs",
+            "search.rs",
+            "regex.rs",
+            "//rust/texlive_c:memory.rs",
+            "//rust/texlive_c:pdftex_c.rs",
+            "pdftex_externals.rs",
+        ],
+        json = "//lean:{}_rust_json".format(name),
+        main = "tex.rs",
+    )
+    for name in [
+        "pdftex",
+        "pdftex_2023",
+        "pdftex_trip",
+        "pdftex_etrip",
+    ]
+]
+
+[
+    web_rust_binary(
+        name = name,
+        json = "//lean:{}_rust_json".format(name),
+        main = main,
+    )
+    for name, main in {
+        "tex_trip": "tex.rs",
+        "etex_trip": "tex.rs",
+        "etex_etrip": "tex.rs",
+        "mf": "mf.rs",
+    }.items()
+]
+
+[
+    web_rust_binary(
+        name = name,
+        srcs = ["args.rs"],
+        json = "//lean:{}_rust_json".format(name),
+        main = name + ".rs",
+    )
+    for name in [
+        "tangle",
+        "weave",
+        "pltotf",
+        "tftopl",
+        "dvitype",
+    ]
+]

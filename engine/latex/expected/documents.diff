@@ -1,0 +1,70 @@
+== latex.log
+1c1
+< This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (INITEX)  9 SEP 2001 01:46
+---
+> This is pdfTeX, Version 3.141592653-2.6-1.40.29 (INITEX)  9 SEP 2001 01:46
+3,6c3
+<  restricted \write18 enabled.
+<  %&-line parsing enabled.
+<  (/usr/share/texlive/texmf-dist/web2c/cp227.tcx)
+< **\batchmode\input latex.ltx
+---
+> ***\batchmode\input latex.ltx
+1524,1526c1521,1523
+< 23741 strings of total length 449657
+< 1922158 memory locations dumped; current usage is 204&358822
+< 22057 multiletter control sequences
+---
+> 23777 strings of total length 448517
+> 1922155 memory locations dumped; current usage is 202&358821
+> 22058 multiletter control sequences
+== small2e.log
+1c1
+< This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=latex 2001.9.9)  9 SEP 2001 01:46
+---
+> This is pdfTeX, Version 3.141592653-2.6-1.40.29 (preloaded format=latex 2001.9.9)  9 SEP 2001 01:46
+3,5c3
+<  restricted \write18 enabled.
+<  %&-line parsing enabled.
+< **\batchmode\input small2e.tex
+---
+> **&latex \batchmode\input small2e.tex
+64,67c62,65
+<  461 strings out of 476259
+<  8515 string characters out of 5800343
+<  1927972 words of memory out of 5000000
+<  22489 multiletter control sequences out of 15000+600000
+---
+>  477 strings out of 476223
+>  8527 string characters out of 5801483
+>  1925971 words of memory out of 5000000
+>  22490 multiletter control sequences out of 615000
+70c68
+<  35i,5n,50p,237b,109s stack positions out of 10000i,1000n,20000p,200000b,200000s
+---
+>  35i,5n,50p,244b,109s stack positions out of 10000i,1000n,20000p,200000b,200000s
+== sample2e.log
+1c1
+< This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=latex 2001.9.9)  9 SEP 2001 01:46
+---
+> This is pdfTeX, Version 3.141592653-2.6-1.40.29 (preloaded format=latex 2001.9.9)  9 SEP 2001 01:46
+3,5c3
+<  restricted \write18 enabled.
+<  %&-line parsing enabled.
+< **\batchmode\input sample2e.tex
+---
+> **&latex \batchmode\input sample2e.tex
+74,77c72,75
+<  499 strings out of 476259
+<  9201 string characters out of 5800343
+<  1933972 words of memory out of 5000000
+<  22520 multiletter control sequences out of 15000+600000
+---
+>  515 strings out of 476223
+>  9216 string characters out of 5801483
+>  1929971 words of memory out of 5000000
+>  22521 multiletter control sequences out of 615000
+80c78
+<  35i,8n,50p,231b,197s stack positions out of 10000i,1000n,20000p,200000b,200000s
+---
+>  35i,8n,50p,238b,197s stack positions out of 10000i,1000n,20000p,200000b,200000s

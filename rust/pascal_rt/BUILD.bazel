@@ -1,0 +1,15 @@
+"""What a translated Pascal program needs at run time: files, records stored
+as bytes, and jumps out of a routine. Safe Rust, no dependencies.
+"""
+
+load("@rules_rust//rust:defs.bzl", "rust_library")
+
+rust_library(
+    name = "pascal_rt",
+    srcs = glob(["src/*.rs"]),
+    edition = "2021",
+    # Optimized whatever the compilation mode, as the programs are: see
+    # `web_rust_binary`. Every character TeX reads or writes passes through here.
+    rustc_flags = ["-Copt-level=3"],
+    visibility = ["//visibility:public"],
+)

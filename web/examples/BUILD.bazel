@@ -1,0 +1,30 @@
+load("//web:defs.bzl", "web_tangle")
+load("//web:translate.bzl", "web_translate")
+
+# Tangle a CWEB example via the public `web_tangle` rule.
+web_tangle(
+    name = "hello_tangled",
+    src = "hello.w",
+)
+
+sh_test(
+    name = "hello_tangle_test",
+    size = "small",
+    srcs = ["check_hello.sh"],
+    args = ["$(rootpath :hello_tangled)"],
+    data = [":hello_tangled"],
+)
+
+# Translation bridge: tangle `add.w`, then dump its C AST (rules_lang's input).
+web_translate(
+    name = "add_ast",
+    src = "add.w",
+)
+
+sh_test(
+    name = "add_translate_test",
+    size = "small",
+    srcs = ["check_add_ast.sh"],
+    args = ["$(rootpath :add_ast)"],
+    data = [":add_ast"],
+)

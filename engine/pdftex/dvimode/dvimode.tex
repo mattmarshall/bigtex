@@ -1,0 +1,174 @@
+% pdfTeX's own primitives when it writes a DVI file, compared with TeX Live.
+%
+% It runs under INITEX in extended mode, as `*dvimode', with no font but cmr10
+% and with SOURCE_DATE_EPOCH=1000000000. What the primitives expand to goes to
+% dvimode.out, and what they do to the typesetting shows in the DVI file.
+\catcode`\{=1 \catcode`\}=2 \catcode`\#=6 \catcode`\^=7 \catcode9=10
+\scrollmode
+\immediate\openout1=dvimode.out
+\long\def\say#1#2{\immediate\write1{#1: #2}}
+
+% Numbers that the program knows. Which pdfTeX this is is not compared.
+\say{version}{\ifnum\pdftexversion=140 1.40\fi}
+\say{output}{\the\pdfoutput}
+
+% Strings.
+\say{strcmp}{\pdfstrcmp{abc}{abd} \pdfstrcmp{abc}{abc} \pdfstrcmp{abd}{abc}
+  \pdfstrcmp{}{a} \pdfstrcmp{ab}{a} \pdfstrcmp{}{}}
+\begingroup
+  \catcode`\/=0 \catcode`\[=1 \catcode`\]=2 \catcode`\{=12 \catcode`\}=12
+  \catcode`\%=12 \catcode`\#=12 \catcode`\~=12 \catcode0=12 \catcode1=12
+  \catcode127=12 \catcode200=12 \catcode255=12 /catcode`/\=12
+  /gdef/odd[a (b)\ 1^^00^^01^^7f^^c8^^ff<>{}%#~]
+/endgroup
+\say{escapestring}{\pdfescapestring{\odd}}
+\say{escapename}{\pdfescapename{\odd}}
+\say{escapehex}{\pdfescapehex{\odd}}
+\say{unescapehex}{\pdfunescapehex{61 62 6g3 4a4B7}, \pdfunescapehex{}}
+\say{both ways}{\pdfstrcmp{\pdfunescapehex{\pdfescapehex{\odd}}}{\odd}}
+\say{md5}{\pdfmdfivesum{}, \pdfmdfivesum{abc}, \pdfmdfivesum{\odd}}
+
+% Files and the clock.
+\say{file size}{\pdffilesize{cmr10.tfm}, \pdffilesize{no-such-file}.}
+\say{file md5}{\pdfmdfivesum file{cmr10.tfm}, \pdfmdfivesum file{no-such-file}.}
+\say{file dump}{\pdffiledump offset 4 length 20{cmr10.tfm},
+  \pdffiledump length 4{cmr10.tfm}, \pdffiledump offset 1290 length 40{cmr10.tfm},
+  \pdffiledump{cmr10.tfm}.}
+\say{file date}{\pdffilemoddate{no-such-file}.}
+\say{creation date}{\pdfcreationdate}
+\pdfresettimer
+\say{timer}{\ifnum\pdfelapsedtime<65536 less than a second\fi}
+
+% Random numbers, the same in every run from the same seed.
+\pdfsetrandomseed 271828
+\say{seed}{\the\pdfrandomseed}
+\say{uniform}{\pdfuniformdeviate 1000 \pdfuniformdeviate 1000
+  \pdfuniformdeviate 2147483647 \pdfuniformdeviate -5}
+\say{normal}{\pdfnormaldeviate, \pdfnormaldeviate, \pdfnormaldeviate}
+\count1=0
+\def\more{\advance\count1 1
+  \edef\list{\list,\pdfuniformdeviate 65536}%
+  \ifnum\count1<120 \expandafter\more\fi}
+\def\list{}\more
+\say{many}{\list}
+
+% Expansion and conditions.
+\def\a{\b\b} \def\b{x}
+\say{expanded}{\expanded{\a\noexpand\relax\a}}
+\let\oldrelax=\relax \def\par{\pdfprimitive\par}
+\say{primitive}{\ifpdfprimitive\relax yes\else no\fi,
+  \ifpdfprimitive\par yes\else no\fi, \ifpdfprimitive\oldrelax yes\else no\fi}
+\say{absnum}{\ifpdfabsnum-5=5 yes\else no\fi, \ifpdfabsnum-5<4 yes\else no\fi}
+\say{absdim}{\ifpdfabsdim-5pt>4pt yes\else no\fi}
+\say{incsname}{\ifincsname yes\else no\fi}
+\def\c{\ifincsname y\else n\fi}
+\def\y{in a control sequence name} \def\n{not}
+\say{incsname}{\csname\c\endcsname}
+
+% Units.
+\pdfpxdimen=3pt
+\dimen1=2px \dimen2=1nd \dimen3=1nc
+\say{px nd nc}{\the\dimen1, \the\dimen2, \the\dimen3}
+
+% Things kept for a PDF file.
+\say{color stacks}{\pdfcolorstackinit{0 g}, \pdfcolorstackinit page direct{1 g}}
+\pdfglyphtounicode{A}{0041}\pdfglyphtounicode{f_f}{0066 0066}
+\pdfglyphtounicode{A}{none}\pdfglyphtounicode{B}{110000}
+\pdfinfo{/Title (none)}
+% Typesetting. \par is the macro above.
+\font\rm=cmr10 \rm
+\hsize=120pt \parindent=0pt \parfillskip=0pt plus 1fil
+\baselineskip=12pt \lineskip=1pt \tolerance=10000 \hbadness=10000 \vbadness=10000
+\spaceskip=3.3pt plus 2pt minus 1pt
+\tracingonline=0 \showboxbreadth=1000 \showboxdepth=10
+\def\text{In olden times, when wishing still helped one, there lived a
+  king whose daughters were all beautiful, but the youngest was so
+  beautiful that the sun itself, which has seen so much, was astonished
+  whenever it shone in her face. A flea and a fly flew up in a flue.\par}
+\long\def\page#1{\setbox0=\vbox{#1}\say{page}{\the\ht0, \the\dp0}\shipout\copy0 }
+
+\page{\text}
+% Protruding characters, in the output only and in the line breaks too.
+\rpcode\rm`\.=700 \rpcode\rm`\,=700 \rpcode\rm`\-=500 \rpcode\rm`\e=50
+\lpcode\rm`\A=50 \lpcode\rm`\w=100 \lpcode\rm`\b=30
+\page{\pdfprotrudechars=1 \text}
+\page{\pdfprotrudechars=2 \text}
+\setbox1=\vbox{\hsize=60pt \pdfprotrudechars=2
+  when wishing, we were as wise as wolves.\par
+  \setbox2=\lastbox \unskip \unpenalty
+  \setbox2=\lastbox \unskip \unpenalty
+  \setbox2=\lastbox \unskip \unpenalty
+  \global\setbox2=\lastbox}
+\say{margin kerns}{\leftmarginkern2, \rightmarginkern2}
+\say{codes}{\the\rpcode\rm`\., \the\lpcode\rm`\w, \the\efcode\rm`\a}
+
+% A paragraph of lines of a given height and depth.
+\page{\pdffirstlineheight=9pt \pdflastlinedepth=3pt \pdfeachlineheight=7pt
+  \pdfeachlinedepth=2pt \text}
+
+% Kerns and glue that a font asks for at its characters.
+\knbscode\rm`\,=200 \stbscode\rm`\,=300 \shbscode\rm`\,=100
+\knbccode\rm`\s=50 \knaccode\rm`\t=70
+\page{\pdfadjustinterwordglue=1 \text}
+\page{\pdfprependkern=1 \pdfappendkern=1 \text}
+
+% Copies of a font: one without ligatures, and letterspaced ones.
+\pdfcopyfont\copied=\rm \copied
+\pdfnoligatures\copied
+\say{copied}{\fontname\copied, \pdffontsize\copied}
+\page{\copied\text}
+\letterspacefont\spaced=\rm 100
+\letterspacefont\tight=\rm -30 nolig
+\say{spaced}{\fontname\spaced, \fontname\tight,
+  \the\fontcharwd\spaced`\a, \the\fontcharwd\tight`\a, \the\fontcharwd\rm`\a}
+\setbox3=\hbox{\spaced fluff \tight fluff}
+\say{spaced box}{\the\wd3}
+\tagcode\rm`\f=0
+\page{\text}
+
+% Font expansion, with fonts that TeX works out itself.
+\font\wide=cmr10 at 9pt \wide
+\efcode\wide`\e=500
+\pdffontexpand\wide 30 20 5 autoexpand
+\page{\pdfadjustspacing=1 \text}
+\page{\pdfadjustspacing=2 \text}
+\page{\pdfadjustspacing=2 \pdfprotrudechars=2 \text}
+
+% Material above a line, and where things are on the page.
+\rm
+\page{\quitvmode one\vadjust pre{\hbox{above}}\vadjust{\hbox{below}} two\par}
+\pdfpagewidth=400pt \pdfpageheight=500pt
+\shipout\vbox{\kern30pt \hbox{\kern20pt \pdfsavepos
+  \write1{position: \the\pdflastxpos, \the\pdflastypos}x}}
+\vsize=100pt \box255 text\insert7{\hbox{note}}\par
+\say{insert height}{\pdfinsertht7}
+
+% File names: spaces in quotes or in braces, several dots, a directory, and the
+% extension that TeX adds. The log says how each file is found.
+\def\file#1#2{\immediate\openout2=#1
+  \immediate\write2{\string\say{#2}{read}}\immediate\closeout2 }
+\file{"a b"}{space}
+\file{two.dots.tex}{dots}
+\file{two.dots}{no extension}
+\file{{in braces.x}}{braces}
+\input "a b"
+\input a" "b.tex
+\input{a b}
+\input two.dots
+\input{two.dots.tex}
+\input ./two.dots
+\input"in braces".x
+\def\opened#1{\openin3=#1 \say{openin \detokenize{#1}}{\ifeof3 no\else yes\fi}\closein3 }
+\opened{two.dots}
+\opened{{in braces.x}}
+\opened{"in braces"}
+\opened{two}
+
+% Which characters are printed as they are.
+\catcode1=12 \catcode9=12 \catcode10=12 \catcode11=12 \catcode12=12
+\say{characters}{^^01^^09^^0a^^0b^^0c^^7f^^80^^e9^^ff}
+\catcode9=10
+
+\showbox0
+\immediate\closeout1
+\end

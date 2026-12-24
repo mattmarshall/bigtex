@@ -1,0 +1,82 @@
+== etripin.log
+1c1
+< This is e-TeX, Version 3.141592653-2.6 (TeX Live 2023) (INITEX)  22 JAN 2023 11:25
+---
+> This is e-TeX, Version 3.141592653-2.6 (INITEX)  4 JUL 1776 12:00
+4c4
+< (./etrip.tex
+---
+> (etrip.tex
+26,27c26,27
+<  (preloaded format=etrip 2023.1.22)
+< 1492 strings of total length 26298
+---
+>  (preloaded format=etrip 1776.7.4)
+> 1444 strings of total length 25281
+29c29
+< 408 multiletter control sequences
+---
+> 407 multiletter control sequences
+36c36
+< Hyphenation trie of length 434 has 12 ops out of 35111
+---
+> Hyphenation trie of length 434 has 12 ops out of 500
+== etrip.log
+1c1
+< This is e-TeX, Version 3.141592653-2.6 (TeX Live 2023) (preloaded format=etrip 2023.1.22)  22 JAN 2023 11:25
+---
+> This is e-TeX, Version 3.141592653-2.6 (preloaded format=etrip 1776.7.4)  4 JUL 1776 12:00
+4c4
+< (./etrip.tex e-IniTeX: e-Trip format loaded.
+---
+> (etrip.tex e-IniTeX: e-Trip format loaded.
+692,693c692,693
+< Memory usage before: 52&185; after: 36&179; still untouched: 1671
+< (./etrip.out) ( 
+---
+> Memory usage before: 50&185; after: 36&179; still untouched: 672
+> (etrip.out) ( 
+785c785
+<                 % end of outer \scantokens) (./etrip.out
+---
+>                 % end of outer \scantokens) (etrip.out
+2718c2718
+< Memory usage before: 53&323; after: 44&323; still untouched: 834
+---
+> Memory usage before: 51&323; after: 44&323; still untouched: 672
+2720c2720
+< Memory usage before: 53&323; after: 44&323; still untouched: 834
+---
+> Memory usage before: 51&323; after: 44&323; still untouched: 672
+4419,4422c4419,4422
+<  19 strings out of 1808
+<  145 string characters out of 7702
+<  3165 words of memory out of 3999
+<  409 multiletter control sequences out of 15000+0
+---
+>  23 strings out of 1856
+>  137 string characters out of 14719
+>  2665 words of memory out of 3000
+>  408 multiletter control sequences out of 2100
+4424c4424
+<  10 hyphenation exceptions out of 659
+---
+>  11 hyphenation exceptions out of 307
+== etrip.fot
+1c1
+< This is e-TeX, Version 3.141592653-2.6 (TeX Live 2023) (preloaded format=etex)
+---
+> This is e-TeX, Version 3.141592653-2.6 (INITEX)
+3c3
+< (./etrip.tex e-IniTeX: e-Trip format loaded.
+---
+> (etrip.tex e-IniTeX: e-Trip format loaded.
+== etrip.typ
+1c1
+< This is DVItype, Version 3.6 (TeX Live 2023)
+---
+> This is DVItype, Version 3.6
+9c9
+< ' TeX output 2023.01.22:1125'
+---
+> ' TeX output 1776.07.04:1200'

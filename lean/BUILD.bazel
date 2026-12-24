@@ -1,0 +1,455 @@
+"""The Lean side of bigtex.
+
+`Literate/` is a model of WEB and CWEB with proofs that parsing loses nothing,
+and the `literate` tool made of it. The `*_rust_json` targets at the end run
+Polyglot's translator from WEB to Rust, which rules_lang supplies, on the TeX
+programs.
+"""
+
+load("@rules_lean//lean:lean.bzl", "lean_binary", "lean_emit", "lean_main_test", "lean_test")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "lakefile.lean",
+    "lake-manifest.json",
+    "lean-toolchain",
+    "testdata/pdftex.web",
+    "testdata/tangle.web",
+])
+
+# The `literate` CLI: tangle / apply-changes / sections over `.w` sources.
+# Run: `bazel run //lean:literate -- tangle path/to/file.w`
+lean_binary(
+    name = "literate",
+    # do not sort: the files are compiled in this order, imports first
+    srcs = [
+        "Literate/Lexer.lean",
+        "Literate/Modules.lean",
+        "Literate/Tangle.lean",
+        "Literate/Macro.lean",
+        "Literate/Section.lean",
+        "Literate/Change.lean",
+        "Literate/Numeric.lean",
+        "Literate/Pool.lean",
+        "Literate/Controls.lean",
+        "Literate/Program.lean",
+        "Cli.lean",
+    ],
+    entry = "Cli.lean",
+)
+
+# Tangle the sample via the CLI (a `web_tangle`-shaped genrule), then smoke-test
+# that the spliced code is present.
+genrule(
+    name = "sample_tangled",
+    srcs = ["testdata/sample.w"],
+    outs = ["sample.tangled.c"],
+    cmd = "$(execpath :literate) tangle $(execpath testdata/sample.w) > $@",
+    tools = [":literate"],
+)
+
+sh_test(
+    name = "cli_smoke_test",
+    size = "small",
+    srcs = ["cli_smoke_test.sh"],
+    args = ["$(rootpath :sample_tangled)"],
+    data = [":sample_tangled"],
+)
+
+# Toolchain smoke: passes iff the Lean toolchain elaborates a trivial file.
+lean_test(
+    name = "smoke_test",
+    size = "small",
+    srcs = ["Smoke.lean"],
+    entry = "Smoke.lean",
+)
+
+# WEB lexer: the round-trip theorem + concrete tokenization checks.
+lean_test(
+    name = "lexer_test",
+    size = "small",
+    srcs = [
+        "Literate/Lexer.lean",
+        "Literate/LexerTest.lean",
+    ],
+    entry = "Literate/LexerTest.lean",
+)
+
+# The compiled Lean modules of Polyglot, from rules_lang: `Web`, `PascalH` and
+# `Polyglot.Rust.Builders`.
+_KERNEL_DEPS = ["@rules_lang//lean:atlas"]
+
+# WEB section split: limbo + sections, with the flatten/parse round-trip.
+lean_test(
+    name = "section_test",
+    size = "small",
+    srcs = [
+        "Literate/Lexer.lean",
+        "Literate/Section.lean",
+        "Literate/SectionTest.lean",
+    ],
+    entry = "Literate/SectionTest.lean",
+)
+
+# WEB section-body decomposition: TeX / @d defs / @c code parts.
+lean_test(
+    name = "parts_test",
+    size = "small",
+    srcs = [
+        "Literate/Lexer.lean",
+        "Literate/Parts.lean",
+        "Literate/PartsTest.lean",
+    ],
+    entry = "Literate/PartsTest.lean",
+)
+
+# WEB module names: @<…@> references vs @<…@>= definitions, with round-trip.
+lean_test(
+    name = "modules_test",
+    size = "small",
+    srcs = [
+        "Literate/Lexer.lean",
+        "Literate/Modules.lean",
+        "Literate/ModulesTest.lean",
+    ],
+    entry = "Literate/ModulesTest.lean",
+)
+
+# Deep parse: section split composed with body decomposition (+ composed
+# round-trip theorem).
+lean_test(
+    name = "deep_test",
+    size = "small",
+    srcs = [
+        "Literate/Deep.lean",
+        "Literate/DeepTest.lean",
+        "Literate/Lexer.lean",
+        "Literate/Parts.lean",
+        "Literate/Section.lean",
+    ],
+    entry = "Literate/DeepTest.lean",
+)
+
+# Tangle: module-reference expansion (the core transform).
+lean_test(
+    name = "tangle_test",
+    size = "small",
+    srcs = [
+        "Literate/Lexer.lean",
+        "Literate/Modules.lean",
+        "Literate/Tangle.lean",
+        "Literate/TangleTest.lean",
+    ],
+    entry = "Literate/TangleTest.lean",
+)
+
+# WEB `@d` macro expansion (parse + use-site substitution) + the
+# `tangleFaithful` pipeline (module-expand then macro-expand).
+lean_test(
+    name = "macro_test",
+    size = "small",
+    srcs = [
+        "Literate/Controls.lean",
+        "Literate/Lexer.lean",
+        "Literate/Macro.lean",
+        "Literate/MacroTest.lean",
+        "Literate/Modules.lean",
+        "Literate/Numeric.lean",
+        "Literate/Pool.lean",
+        "Literate/Program.lean",
+        "Literate/Section.lean",
+        "Literate/Tangle.lean",
+    ],
+    entry = "Literate/MacroTest.lean",
+)
+
+# WEB string pool: double-quoted constant interning + the `tangleWithPool`
+# pipeline (module-expand → macro-expand → string-pool).
+lean_test(
+    name = "pool_test",
+    size = "small",
+    srcs = [
+        "Literate/Controls.lean",
+        "Literate/Lexer.lean",
+        "Literate/Macro.lean",
+        "Literate/Modules.lean",
+        "Literate/Numeric.lean",
+        "Literate/Pool.lean",
+        "Literate/PoolTest.lean",
+        "Literate/Program.lean",
+        "Literate/Section.lean",
+        "Literate/Tangle.lean",
+    ],
+    entry = "Literate/PoolTest.lean",
+)
+
+# WEB numeric-macro constant folding (octal/decimal/arithmetic + fixpoint).
+lean_test(
+    name = "numeric_test",
+    size = "small",
+    srcs = [
+        "Literate/Controls.lean",
+        "Literate/Lexer.lean",
+        "Literate/Macro.lean",
+        "Literate/Modules.lean",
+        "Literate/Numeric.lean",
+        "Literate/NumericTest.lean",
+        "Literate/Pool.lean",
+        "Literate/Program.lean",
+        "Literate/Section.lean",
+        "Literate/Tangle.lean",
+    ],
+    entry = "Literate/NumericTest.lean",
+)
+
+# Real WEB input: run the phases on Knuth's tangle.web + the web2c tangle.ch.
+lean_main_test(
+    name = "real_tangle_test",
+    size = "small",
+    srcs = [
+        "Literate/Change.lean",
+        "Literate/Controls.lean",
+        "Literate/Lexer.lean",
+        "Literate/Macro.lean",
+        "Literate/Modules.lean",
+        "Literate/Numeric.lean",
+        "Literate/Pool.lean",
+        "Literate/Program.lean",
+        "Literate/Section.lean",
+        "Literate/Tangle.lean",
+        "RealTangle.lean",
+    ],
+    data = [
+        "testdata/tangle.ch",
+        "testdata/tangle.web",
+    ],
+    entry = "RealTangle.lean",
+)
+
+# Change-file algebra: @x/@y/@z line-based patching.
+lean_test(
+    name = "change_test",
+    size = "small",
+    srcs = [
+        "Literate/Change.lean",
+        "Literate/ChangeTest.lean",
+    ],
+    entry = "Literate/ChangeTest.lean",
+)
+
+# End-to-end: tangle a real .w source string (lex → sections → scan → expand).
+lean_test(
+    name = "program_test",
+    size = "small",
+    srcs = [
+        "Literate/Controls.lean",
+        "Literate/Lexer.lean",
+        "Literate/Macro.lean",
+        "Literate/Modules.lean",
+        "Literate/Numeric.lean",
+        "Literate/Pool.lean",
+        "Literate/Program.lean",
+        "Literate/ProgramTest.lean",
+        "Literate/Section.lean",
+        "Literate/Tangle.lean",
+    ],
+    entry = "Literate/ProgramTest.lean",
+)
+
+# ---------------------------------------------------------------------------
+# WEB to safe Rust. `Web.toRust` reads a whole WEB program and stops at the
+# first thing it does not understand; nothing is stubbed. It is Polyglot's and
+# comes from rules_lang's published atlas, as `Polyglot.Rust.Builders` does.
+# See the README, "WEB to Rust".
+
+# Every TeX has wide.ch, the layout of a word of memory, and then its sizes:
+# tex.ch for everyday use or trip.ch for the TRIP test. The one for everyday
+# use also has names.ch, which reads file names as TeX Live does. The last
+# change file says how precise glue is.
+_TEX = [
+    "//corpus:tex_web",
+    "//corpus:wide_ch",
+]
+
+_EVERYDAY = [
+    "//corpus:tex_ch",
+    "//corpus:names_ch",
+    "//corpus:real_ch",
+]
+
+# e-TeX is tex.web with TeX Live's etex.ch, untouched, then standalone.ch,
+# then the change files that TeX itself has. The TRIP sizes are too small for
+# e-TeX's own strings, which etex/trip.ch makes room for.
+_ETEX = [
+    "//corpus:tex_web",
+    "//corpus:etex_ch",
+    "//corpus:etex_standalone_ch",
+    "//corpus:wide_ch",
+]
+
+_ETEX_TRIP = _ETEX + [
+    "//corpus:trip_ch",
+    "//corpus:etex_trip_ch",
+]
+
+# pdfTeX has e-TeX in it already. The change files of its own let it stand
+# without TeX Live's C, and external.ch declares what is written in Rust
+# instead. pdftex_2023 is from the pdftex.web of TeX Live 2023, which does
+# without newer.ch.
+_PDFTEX = [
+    "//corpus:pdftex_web",
+    "//corpus:etex_standalone_ch",
+    "//corpus:pdftex_standalone_ch",
+    "//corpus:pdftex_newer_ch",
+    "//corpus:pdftex_external_ch",
+    "//corpus:wide_ch",
+]
+
+_PDFTEX_TRIP = _PDFTEX + [
+    "//corpus:trip_ch",
+    "//corpus:etex_trip_ch",
+    "//corpus:pdftex_trip_ch",
+]
+
+# name: (entry, sources). The entries name their sources by //corpus paths.
+_WEB_PROGRAMS = {
+    "tex": (
+        "ToRust/Tex.lean",
+        _TEX + ["//corpus:tex_external_ch"] + _EVERYDAY,
+    ),
+    "tex_trip": (
+        "ToRust/TexTrip.lean",
+        _TEX + [
+            "//corpus:trip_ch",
+            "//corpus:single_ch",
+        ],
+    ),
+    "etex": (
+        "ToRust/Etex.lean",
+        _ETEX + ["//corpus:tex_external_ch"] + _EVERYDAY,
+    ),
+    "etex_trip": (
+        "ToRust/EtexTrip.lean",
+        _ETEX_TRIP + ["//corpus:single_ch"],
+    ),
+    "etex_etrip": (
+        "ToRust/EtexEtrip.lean",
+        _ETEX_TRIP + ["//corpus:real_ch"],
+    ),
+    "pdftex": (
+        "ToRust/Pdftex.lean",
+        _PDFTEX + ["//corpus:pdftex_everyday_ch"] + _EVERYDAY,
+    ),
+    "pdftex_2023": (
+        "ToRust/Pdftex2023.lean",
+        [
+            "//corpus:pdftex_2023_web",
+            "//corpus:etex_standalone_ch",
+            "//corpus:pdftex_standalone_ch",
+            "//corpus:pdftex_external_ch",
+            "//corpus:wide_ch",
+            "//corpus:pdftex_everyday_ch",
+        ] + _EVERYDAY,
+    ),
+    "pdftex_trip": (
+        "ToRust/PdftexTrip.lean",
+        _PDFTEX_TRIP + ["//corpus:single_ch"],
+    ),
+    "pdftex_etrip": (
+        "ToRust/PdftexEtrip.lean",
+        _PDFTEX_TRIP + ["//corpus:real_ch"],
+    ),
+    "mf": (
+        "ToRust/Mf.lean",
+        ["//corpus:mf_web"],
+    ),
+    "tangle": (
+        "ToRust/Tangle.lean",
+        ["//corpus:tangle_web"],
+    ),
+    "weave": (
+        "ToRust/Weave.lean",
+        [
+            "//corpus:weave_web",
+            "//corpus:weave_sizes_ch",
+        ],
+    ),
+    "pltotf": (
+        "ToRust/Pltotf.lean",
+        ["//corpus:pltotf_web"],
+    ),
+    "tftopl": (
+        "ToRust/Tftopl.lean",
+        ["//corpus:tftopl_web"],
+    ),
+    "dvitype": (
+        "ToRust/Dvitype.lean",
+        ["//corpus:dvitype_web"],
+    ),
+}
+
+[
+    lean_emit(
+        name = program + "_rust_json",
+        srcs = [entry],
+        out = program + ".rust.json",
+        data = sources,
+        entry = entry,
+        visibility = [
+            "//rust/programs:__pkg__",
+            "//rust/texlive_c:__pkg__",
+        ],
+        deps = _KERNEL_DEPS,
+    )
+    for program, (entry, sources) in _WEB_PROGRAMS.items()
+]
+
+# `bazel run //lean:web_tangle -- FILE.web OUT.p OUT.pool` writes the Pascal
+# tokens one per line, for comparing with another TANGLE
+# (Web/tangle_agreement.py).
+lean_binary(
+    name = "web_tangle",
+    srcs = ["TangleMain.lean"],
+    entry = "TangleMain.lean",
+    deps = _KERNEL_DEPS,
+)
+
+# Two TANGLEs, one answer: the string pool that Web.Tangle makes for tex.web
+# must be the one that Knuth's own TANGLE makes, running as translated Rust.
+genrule(
+    name = "tex_pool_from_lean",
+    srcs = ["@engine_tex_web//file"],
+    outs = [
+        "lean_tex.p",
+        "lean_tex.pool",
+    ],
+    cmd = "$(execpath :web_tangle) $(execpath @engine_tex_web//file) $(execpath lean_tex.p) $(execpath lean_tex.pool)",
+    tools = [":web_tangle"],
+)
+
+genrule(
+    name = "tex_pool_from_knuth",
+    srcs = ["@engine_tex_web//file"],
+    outs = [
+        "knuth_tex.p",
+        "knuth_tex.pool",
+    ],
+    cmd = "$(execpath //rust/programs:tangle) $(execpath @engine_tex_web//file) /dev/null " +
+          "$(execpath knuth_tex.p) $(execpath knuth_tex.pool) > /dev/null",
+    tools = ["//rust/programs:tangle"],
+)
+
+sh_test(
+    name = "tangle_pool_agreement_test",
+    size = "small",
+    srcs = ["Web/same_file_test.sh"],
+    args = [
+        "$(rootpath lean_tex.pool)",
+        "$(rootpath knuth_tex.pool)",
+    ],
+    data = [
+        "knuth_tex.pool",
+        "lean_tex.pool",
+    ],
+)

@@ -1,0 +1,22 @@
+"""`json_to_rust` prints a Rust syntax tree in syn-serde's JSON form as formatted
+Rust source. It reads a file, or `-` for standard input. rules_lang has the same
+program as `rust_ast_io`.
+"""
+
+load("@rules_rust//rust:defs.bzl", "rust_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_binary(
+    name = "json_to_rust",
+    srcs = ["src/main.rs"],
+    edition = "2021",
+    deps = [
+        "@tex_rust_crates//:prettyplease",
+        "@tex_rust_crates//:serde",
+        "@tex_rust_crates//:serde_json",
+        "@tex_rust_crates//:serde_stacker",
+        "@tex_rust_crates//:syn",
+        "@tex_rust_crates//:syn-serde",
+    ],
+)

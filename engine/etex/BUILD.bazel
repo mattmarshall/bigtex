@@ -1,0 +1,126 @@
+"""e-TeX from tex.web and TeX Live's etex.ch, with the e-TRIP test as a strict gate."""
+
+# standalone.ch lets etex.ch be applied to tex.web alone, and trip.ch makes
+# room for e-TeX in the sizes of the TRIP test. //lean:BUILD.bazel says which
+# change files make which program.
+exports_files([
+    "standalone.ch",
+    "trip.ch",
+])
+
+# The scripts of the TRIP and e-TRIP tests, which pdfTeX takes as well.
+exports_files(
+    [
+        "etrip_test.sh",
+        "trip_test.sh",
+    ],
+    visibility = ["//engine/pdftex:__pkg__"],
+)
+
+_ETRIP_FILES = [
+    "etrip.tex",
+    "etrip.pl",
+    "etrip2.in",
+    "etrip3.in",
+    "etripin.log",
+    "etrip.log",
+    "etrip.fot",
+    "etrip.typ",
+    "etrip.out",
+]
+
+# The test's files side by side. Each is fetched into a repository of its own.
+genrule(
+    name = "etrip_files",
+    srcs = [
+        "@engine_etrip_tex//file",
+        "@engine_etrip_pl//file",
+        "@engine_etrip2_in//file",
+        "@engine_etrip3_in//file",
+        "@engine_etripin_log//file",
+        "@engine_etrip_log//file",
+        "@engine_etrip_fot//file",
+        "@engine_etrip_typ//file",
+        "@engine_etrip_out//file",
+    ],
+    outs = ["etrip/" + f for f in _ETRIP_FILES],
+    cmd = "for f in $(SRCS); do cp $$f $(RULEDIR)/etrip/; done",
+    visibility = ["//engine/pdftex:__pkg__"],
+)
+
+# Knuth's TRIP test, run by e-TeX in compatibility mode and in extended mode.
+# In the first e-TeX has to be TeX. The differences from Knuth's files, and
+# between the two runs, must be exactly the ones in expected/.
+sh_test(
+    name = "trip_test",
+    size = "small",
+    srcs = ["trip_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:etex_trip)",
+        "$(rootpath //rust/programs:pltotf)",
+        "$(rootpath //rust/programs:dvitype)",
+        "$(rootpath //engine/tex:trip/trip.tex)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath expected/trip_compatibility.diff)",
+        "$(rootpath expected/trip_extended.diff)",
+    ],
+    data = [
+        "expected/trip_compatibility.diff",
+        "expected/trip_extended.diff",
+        "//engine:compare.sh",
+        "//engine/tex:trip/trip.tex",
+        "//engine/tex:trip_files",
+        "//rust/programs:dvitype",
+        "//rust/programs:etex_trip",
+        "//rust/programs:pltotf",
+    ],
+)
+
+# The e-TRIP test. The master files are TeX Live's; expected/etrip.diff lists
+# the lines that differ, and none of them is about what e-TeX typesets.
+sh_test(
+    name = "etrip_test",
+    size = "small",
+    srcs = ["etrip_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:etex_etrip)",
+        "$(rootpath //rust/programs:pltotf)",
+        "$(rootpath //rust/programs:dvitype)",
+        "$(rootpath etrip/etrip.tex)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath expected/etrip.diff)",
+    ],
+    data = [
+        "etrip/etrip.tex",
+        "expected/etrip.diff",
+        ":etrip_files",
+        "//engine:compare.sh",
+        "//rust/programs:dvitype",
+        "//rust/programs:etex_etrip",
+        "//rust/programs:pltotf",
+    ],
+)
+
+# e-TeX with TeX Live's sizes: the test of //engine/tex:big_test, in
+# compatibility mode. The DVI file is the same one.
+sh_test(
+    name = "big_test",
+    size = "small",
+    srcs = ["//engine/tex:big_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:etex)",
+        "$(rootpath @engine_cmr10_tfm//file)",
+        "$(rootpath //engine/tex:big/big.tex)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath expected/big.diff)",
+    ],
+    data = [
+        "expected/big.diff",
+        "//engine:compare.sh",
+        "//engine/tex:big/big.tex",
+        "//engine/tex:big/texlive/big.dvi",
+        "//engine/tex:big/texlive/big.log",
+        "//rust/programs:etex",
+        "@engine_cmr10_tfm//file",
+    ],
+)

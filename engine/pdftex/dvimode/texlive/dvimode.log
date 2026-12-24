@@ -1,0 +1,76 @@
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (INITEX)  9 SEP 2001 01:46
+entering extended mode
+ restricted \write18 enabled.
+ %&-line parsing enabled.
+ (/usr/share/texlive/texmf-dist/web2c/cp227.tcx)
+**dvimode
+(./dvimode.tex
+\openout1 = `dvimode.out'.
+
+
+
+pdfTeX warning: pdftex: ToUnicode: invalid parameter(s): `A' => `none'
+
+
+pdfTeX warning: pdftex: ToUnicode: value out of range [0,10FFFF]: 110000
+
+pdfTeX warning (\pdfinfo): not allowed in DVI mode (\pdfoutput <= 0); ignoring 
+it
+[0.120] [0.120] [0.120] [0.120] [0.120] [0.120] [0.120] [0.120] [0.120]
+[0.120] [0.120] [0.120] [0.120]
+\openout2 = `"a b.tex"'.
+
+\openout2 = `two.dots.tex'.
+
+\openout2 = `two.dots'.
+
+\openout2 = `"in braces.x"'.
+
+ (./a b.tex) (./a b.tex) (./a b.tex)
+(./two.dots.tex) (./two.dots.tex) (./two.dots.tex) (./in braces.x)
+! Text line contains an invalid character.
+l.169 \say{characters}{^^01^^09^^0a^^0b^^0c^^7f
+                                               ^^80^^e9^^ff}
+A funny symbol that I can't read has just been input.
+Continue, and I'll forget that it ever happened.
+
+> \box0=
+\vbox(20.03967+0.0)x120.0
+.\hbox(6.94444+0.0)x25.00006
+..\rm a
+..\rm b
+..\kern0.27779
+..\rm o
+..\kern-0.27779
+..\rm v
+..\kern-0.27779
+..\rm e
+.\hbox(6.15079+0.0)x120.0, glue set 86.1444fil
+..\hbox(0.0+0.0)x0.0
+..\rm o
+..\rm n
+..\rm e
+..\glue(\spaceskip) 3.3 plus 2.0 minus 1.0
+..\rm t
+..\kern-0.27779
+..\rm w
+..\kern-0.27779
+..\rm o
+..\penalty 10000
+..\glue(\parfillskip) 0.0 plus 1.0fil
+..\glue(\rightskip) 0.0
+.\hbox(6.94444+0.0)x25.00005
+..\rm b
+..\kern0.27779
+..\rm e
+..\rm l
+..\rm o
+..\kern-0.27779
+..\rm w
+
+! OK.
+l.172 \showbox0
+               
+
+[0.120] )
+Output written on dvimode.dvi (14 pages, 5680 bytes).

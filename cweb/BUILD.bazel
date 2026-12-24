@@ -1,0 +1,38 @@
+"""CWEB literate tooling, Bazel-native.
+
+`ctangle` and `cweave` are built from base CWEB 4.12.2 — see extensions.bzl,
+which defines @cweb and its build overlay (the recipe, mirrored as Bazel
+actions). This package holds aliases + the smoke test.
+
+Build: `bazel build @cweb//:ctangle @cweb//:cweave`
+"""
+
+package(default_visibility = ["//visibility:public"])
+
+alias(
+    name = "ctangle",
+    actual = "@cweb//:ctangle",
+)
+
+alias(
+    name = "cweave",
+    actual = "@cweb//:cweave",
+)
+
+# Smoke test: tangle AND weave one of CWEB's bundled examples, asserting both
+# tools run clean and emit the expected output shapes.
+sh_test(
+    name = "cweb_smoke_test",
+    size = "small",
+    srcs = ["cweb_smoke_test.sh"],
+    args = [
+        "$(rootpath @cweb//:ctangle)",
+        "$(rootpath @cweb//:cweave)",
+        "$(rootpath @cweb//:examples/wc.w)",
+    ],
+    data = [
+        "@cweb//:ctangle",
+        "@cweb//:cweave",
+        "@cweb//:examples/wc.w",
+    ],
+)

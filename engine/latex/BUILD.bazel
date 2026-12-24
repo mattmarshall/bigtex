@@ -1,0 +1,139 @@
+"""LaTeX from its documented sources, run by the pdfTeX that is Rust.
+
+    bazel build //engine/latex             # latex.fmt and the files LaTeX reads
+    bazel run //engine/latex:run -- paper  # paper.tex, here, to paper.dvi
+    bazel run //engine/latex:run -- --pdf paper  # and to paper.pdf
+    bazel test //engine/latex:all
+"""
+
+load(":latex.bzl", "latex_format")
+
+sh_binary(
+    name = "build",
+    srcs = ["build.sh"],
+)
+
+latex_format(
+    name = "latex",
+    font = "//engine/fonts:cmr10.tfm",
+    fonts = "//engine/fonts",
+    format = "latex.fmt",
+    hyphen = "//engine/plain:hyphen.tex",
+    ltxdoc_cfg = "ltxdoc.cfg",
+    pdftex = "//rust/programs:pdftex",
+    plain = "//engine/plain:plain.tex",
+    sources = "@engine_latex_sources//:sources",
+    sources_root = "@engine_latex_sources//:base/unpack.ins",
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "inputs",
+    srcs = [":latex"],
+    output_group = "inputs",
+)
+
+filegroup(
+    name = "log",
+    srcs = [":latex"],
+    output_group = "log",
+)
+
+# LaTeX for a document in the current directory. Only the packages of LaTeX's
+# base and the fonts of //engine/fonts are there, unless TEXINPUTS, TEXFONTS and
+# so on say where more are.
+sh_binary(
+    name = "run",
+    srcs = ["run.sh"],
+    args = [
+        "$(rootpath //rust/programs:pdftex)",
+        "$(rootpath :inputs)",
+        "$(rootpath latex.fmt)",
+        "$(rootpath //engine/fonts:cmr10.tfm)",
+    ],
+    data = [
+        "latex.fmt",
+        ":inputs",
+        "//engine/fonts",
+        "//engine/fonts:cmr10.tfm",
+        "//engine/fonts:outlines",
+        "//rust/programs:pdftex",
+    ],
+)
+
+# The unpacked files, the format and the documents must be those of TeX Live
+# 2023, except as expected/documents.diff says.
+sh_test(
+    name = "documents_test",
+    size = "small",
+    srcs = ["documents_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:pdftex)",
+        "$(rootpath @engine_latex_sources//:base/unpack.ins)",
+        "$(rootpath :inputs)",
+        "$(rootpath latex.fmt)",
+        "$(rootpath :log)",
+        "$(rootpath //engine/fonts:cmr10.tfm)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath expected/documents.diff)",
+    ],
+    data = [
+        "expected/documents.diff",
+        "latex.fmt",
+        ":inputs",
+        ":log",
+        "//engine:compare.sh",
+        "//engine/fonts",
+        "//engine/fonts:cmr10.tfm",
+        "//rust/programs:pdftex",
+        "@engine_latex_sources//:base/unpack.ins",
+        "@engine_latex_sources//:sources",
+    ] + glob(["texlive/*"]),
+)
+
+# PDF files, by the pdfTeX of TeX Live 2023: see //engine/pdftex:pdf_test.
+latex_format(
+    name = "latex_2023",
+    font = "//engine/fonts:cmr10.tfm",
+    fonts = "//engine/fonts",
+    format = "latex_2023.fmt",
+    hyphen = "//engine/plain:hyphen.tex",
+    ltxdoc_cfg = "ltxdoc.cfg",
+    pdftex = "//rust/programs:pdftex_2023",
+    plain = "//engine/plain:plain.tex",
+    sources = "@engine_latex_sources//:sources",
+    sources_root = "@engine_latex_sources//:base/unpack.ins",
+)
+
+filegroup(
+    name = "inputs_2023",
+    srcs = [":latex_2023"],
+    output_group = "inputs",
+)
+
+sh_test(
+    name = "pdf_test",
+    size = "small",
+    srcs = ["pdf_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:pdftex_2023)",
+        "$(rootpath @engine_latex_sources//:base/unpack.ins)",
+        "$(rootpath :inputs_2023)",
+        "$(rootpath latex_2023.fmt)",
+        "$(rootpath //engine/fonts:cmr10.tfm)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath texlive/pdf.sha256)",
+    ],
+    data = [
+        "latex_2023.fmt",
+        "texlive/pdf.sha256",
+        ":inputs_2023",
+        "//engine:compare.sh",
+        "//engine/fonts",
+        "//engine/fonts:cmr10.tfm",
+        "//engine/fonts:outlines",
+        "//rust/programs:pdftex_2023",
+        "@engine_latex_sources//:base/unpack.ins",
+        "@engine_latex_sources//:sources",
+    ],
+)

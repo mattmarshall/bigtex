@@ -1,0 +1,62 @@
+%PDF-1.4
+% Written by hand, without places in the table at the end. pdfTeX repairs it.
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Outlines << /Count 0 >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 3 /MediaBox [0 0 300 200] /CropBox [10 10 290 190]
+   /Resources << /Font << /F1 7 0 R /F2 8 0 R >> /ProcSet [/PDF /Text] >> >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /Contents [5 0 R 6 0 R] /Rotate 90 /TrimBox [20 20 280 180] >>
+endobj
+4 0 obj
+<< /Type /Pages /Parent 2 0 R /Kids [9 0 R 10 0 R] /Count 2 /MediaBox [-50 -50 250.5 150.25] >>
+endobj
+5 0 obj
+<< /Length 13 0 R >>
+stream
+BT /F1 24 Tf 40 100 Td (A \(string\) \101\12) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Length 63 /Filter [/ASCIIHexDecode] >>
+stream
+30203020312072672031302031302035302035302072652066 0a>
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>
+endobj
+8 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding << /Type /Encoding /Differences [65 /B /C 100 /adieresis] >> >>
+endobj
+9 0 obj
+<< /Type /Page /Parent 4 0 R /Contents 11 0 R /ArtBox [0 0 100 100] /Rotate 180
+   /Group << /S /Transparency /CS /DeviceRGB /I true >> /Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 9 9] >>]
+   /Metadata 12 0 R /LastModified (D:20010909014640Z) /StructParents 0
+   /Resources << /ExtGState << /G#20one << /ca .5 /CA 0.25 >> >> /XObject << /X 12 0 R >>
+     /Font << /F1 8 0 R >> /Properties << /Null null /True true /Real -12.0750 /Text <48 65 6C6c6F> /Nest [[1 2 [3]] <<>>] >> >> >>
+endobj
+10 0 obj
+<< /Type /Page /Parent 4 0 R /Rotate 270 /MediaBox [0 0 100 50] /CropBox [0 0 1000 1000] >>
+endobj
+11 0 obj
+<< /Length 1000 >>
+stream
+/G#20one gs /X Do BT /F1 12 Tf (ABd) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 10 10] /Matrix [1 0 0 1 5 5] /Length 25
+   /Resources << /XObject << /Itself 12 0 R >> >> >>
+stream
+1 0 0 rg 0 0 10 10 re f
+endstream
+endobj
+13 0 obj 52 endobj
+trailer
+<< /Size 14 /Root 1 0 R >>
+startxref
+0
+%%EOF

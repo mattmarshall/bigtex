@@ -1,0 +1,1 @@
+/* The search paths of an installation. search.rs has its own. */

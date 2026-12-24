@@ -1,0 +1,29 @@
+% Pages of other PDF files: those that the documents before this one made, and
+% one written by hand that has to be repaired. By plain TeX without a format.
+\input plain
+\pdfoutput=1 \pdfminorversion=5 \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\pdfsuppressptexinfo=1 \pdfinclusionerrorlevel=0
+\pdfmapfile{pdftex.map}
+\newcount\page
+\def\include#1#2{% every page of a file, with the page box #2
+  \pdfximage #2{#1}\message{(#1: \the\pdflastximagepages\space pages)}%
+  \count255=\pdflastximagepages \page=0
+  \loop\ifnum\page<\count255 \advance\page by 1
+    \pdfximage width 200pt page \page #2{#1}%
+    \shipout\vbox{\hbox{Page \the\page\ of {\tt #1}}\pdfrefximage\pdflastximage}%
+  \repeat}
+\include{text.pdf}{}
+\include{page.pdf}{mediabox}
+\include{compact.pdf}{}
+\include{fonts.pdf}{}
+\include{images.pdf}{}
+\include{gamma.pdf}{}
+\include{old.pdf}{}
+% With the fonts of the file, and not those of the font map.
+\pdfinclusioncopyfonts=1
+\include{compact.pdf}{}
+\include{old.pdf}{}
+\include{broken.pdf}{cropbox}
+\include{broken.pdf}{trimbox}
+\include{broken.pdf}{artbox}
+\bye

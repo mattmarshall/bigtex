@@ -1,0 +1,12 @@
+== dvimode.log
+1c1
+< This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (INITEX)  9 SEP 2001 01:46
+---
+> This is pdfTeX, Version 3.141592653-2.6-1.40.29 (INITEX)  9 SEP 2001 01:46
+3,6c3
+<  restricted \write18 enabled.
+<  %&-line parsing enabled.
+<  (/usr/share/texlive/texmf-dist/web2c/cp227.tcx)
+< **dvimode
+---
+> ***dvimode

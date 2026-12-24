@@ -1,0 +1,30 @@
+"""The fonts that plain TeX, LaTeX and the documents of the tests use.
+
+They are the files of TeX Live 2023, unchanged. The metrics are Knuth's
+Computer Modern and the fonts of his library (cm, knuth-lib), LaTeX's line and
+circle fonts (latex-fonts), two of the EC fonts by Jörg Knappen (ecrm1000,
+tcrm1000) and the space of pdfTeX (pdftex).
+
+type1/ has the outlines, for PDF files: those of the American Mathematical
+Society (amsfonts, SIL Open Font License), Latin Modern Roman with two of its
+encodings (lm, GUST Font License), which stands in for the EC fonts, and the
+space. Each file names its license. pdftex.map, which says what outline goes
+with what metrics, is made from TeX Live's.
+"""
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "cmr10.tfm",
+    "type1/pdftex.map",
+])
+
+filegroup(
+    name = "fonts",
+    srcs = glob(["*.tfm"]),
+)
+
+filegroup(
+    name = "outlines",
+    srcs = glob(["type1/*"]),
+)

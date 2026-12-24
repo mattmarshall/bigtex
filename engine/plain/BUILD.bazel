@@ -1,0 +1,44 @@
+"""Plain TeX, and Knuth's programs typeset with it.
+
+plain.tex, hyphen.tex and webmac.tex are Knuth's files, unchanged, as their
+licence asks.
+"""
+
+exports_files(
+    [
+        "hyphen.tex",
+        "plain.tex",
+    ],
+    visibility = ["//engine:__subpackages__"],
+)
+
+# WEAVE makes documents of tex.web and mf.web, and plain TeX typesets them.
+# What both write must be, byte for byte, what TeX Live 2023 writes.
+sh_test(
+    name = "web_test",
+    size = "small",
+    srcs = ["web_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:weave)",
+        "$(rootpath //rust/programs:tex)",
+        "$(rootpath @engine_tex_web//file)",
+        "$(rootpath @engine_mf_web//file)",
+        "$(rootpath plain.tex)",
+        "$(rootpath //engine/fonts:cmr10.tfm)",
+        "$(rootpath texlive/woven.sha256)",
+        "$(rootpath texlive/dvi.sha256)",
+    ],
+    data = [
+        "hyphen.tex",
+        "plain.tex",
+        "texlive/dvi.sha256",
+        "texlive/woven.sha256",
+        "webmac.tex",
+        "//engine/fonts",
+        "//engine/fonts:cmr10.tfm",
+        "//rust/programs:tex",
+        "//rust/programs:weave",
+        "@engine_mf_web//file",
+        "@engine_tex_web//file",
+    ],
+)

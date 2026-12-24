@@ -1,0 +1,3 @@
+"""WEAVE from weave.web: a change file with TeX Live's sizes."""
+
+exports_files(["sizes.ch"])

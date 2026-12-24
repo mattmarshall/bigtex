@@ -1,0 +1,63 @@
+% What a PDF file has beside text: colors, matrices, links, destinations,
+% outlines, threads, forms, and objects that the document writes itself. The
+% file is written twice: plain, and by compact.tex with everything compressed.
+\pdfoutput=1 \pdfsuppressptexinfo=1
+\ifx\compact\undefined \pdfcompresslevel=0 \pdfobjcompresslevel=0
+\else \pdfcompresslevel=6 \pdfminorversion=5 \pdfobjcompresslevel=2 \fi
+\input plain
+\pdfinfo{/Title (A page) /Keywords (a, b)}
+\pdfcatalog{/PageMode /UseOutlines} openaction goto page 1 {/Fit}
+\pdfnames{/Extra 1 0 R} \pdftrailer{/Note (in the trailer)}
+\pdfoutline goto name {one} count 1 {First}
+\pdfoutline goto num 2 count 0 {Second, inside the first}
+\pdfoutline attr {/C [1 0 0]} user {/S /URI /URI (http://example.com)} {Third}
+
+% Color stacks. The second one is not restarted on each page.
+\chardef\colors=\pdfcolorstackinit page direct {0 g 0 G}
+\chardef\widths=\pdfcolorstackinit {1 w}
+Black \pdfcolorstack\colors push {1 0 0 rg}red
+\pdfcolorstack\colors set {0 .5 0 rg}green
+\pdfcolorstack\colors current \pdfcolorstack\colors pop black.
+\pdfcolorstack\widths push {2 w}\pdfliteral{0 0 m 10 10 l S}
+\pdfliteral direct {0 0 m 5 0 l S}\pdfliteral page {72 72 m 90 90 l S}
+\pdfcolorstack\widths pop
+
+% Matrices, which move the annotations inside them.
+\pdfsave\pdfsetmatrix{0 1 -1 0}\rlap{turned}\pdfrestore after
+\pdfsave\pdfsetmatrix{.5 0 0 .5}%
+\pdfannot width 10pt height 8pt depth 2pt {/Subtype /Text /Contents (note)}%
+small\pdfrestore
+
+% Destinations of every kind, and links to them.
+\pdfdest name {one} xyz \pdfdest num 2 fith \pdfdest name {zoomed} xyz zoom 1500
+\pdfdest name {b(c} fitr width 30pt height 4pt depth 5pt
+\pdfdest name {v} fitv \pdfdest name {bh} fitbh \pdfdest name {bv} fitbv
+\pdfdest name {box} fitb
+\pdflinkmargin=2pt
+\leavevmode\pdfstartlink attr {/Border [0 0 1]} goto name {one}one\pdfendlink{} and
+\pdfstartlink height 9pt depth 3pt
+  user {/Subtype /Link /A << /S /URI /URI (http://example.com) >>}%
+a link that is so long that it goes on and on, for more than one line of the page,
+so that it is broken into parts, one for each line of it, more or less\pdfendlink{} and
+\pdfstartlink goto file {other.pdf} name {x} newwindow {another file}\pdfendlink.
+
+% Threads: one bead by itself, and one that runs.
+\pdfthreadmargin=1pt
+\setbox1=\vbox{\pdfthread attr {/I << /Title (t) >>} name {t}\hbox{a bead}}\box1
+\pdfstartthread name {u} \hbox{a running} \hbox{thread} \pdfendthread
+
+% Objects, a stream, a file and the attributes of the pages.
+\immediate\pdfobj {<< /A 1 >>} \pdfrefobj\pdflastobj
+\pdfobj stream attr {/X /Y} {stream data} \pdfrefobj\pdflastobj
+\immediate\pdfobj stream file {virtual.vpl}
+\pdfobj reserveobjnum \immediate\pdfobj useobjnum\pdflastobj {[1 2 3]}
+\pdfpageattr{/Rotate 90}\pdfpagesattr{/Shared true}
+\pdfpageresources{/ExtGState << /half << /ca .5 >> >>}
+\vfill\eject
+
+% A form, shown twice, with a rule, and a page of another size.
+\pdfpageattr{} \pdfpagewidth=300pt \pdfpageheight=400pt \pdfhorigin=1cm \pdfvorigin=2cm
+\setbox1=\hbox{In a form $x^2$ \vrule width 3pt height 4pt depth 1pt}
+\pdfxform attr {/Name /F} resources {/Extra 2} 1
+\hbox{\pdfrefxform\pdflastxform\ \pdfrefxform\pdflastxform}
+\bye

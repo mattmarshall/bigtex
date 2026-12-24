@@ -1,0 +1,112 @@
+"""TeX from tex.web: the change files, and Knuth's TRIP test as a strict gate."""
+
+# wide.ch is in every TeX. With it external.ch, tex.ch, names.ch and real.ch
+# make the everyday program, trip.ch and single.ch the one for the TRIP test.
+exports_files([
+    "external.ch",
+    "names.ch",
+    "real.ch",
+    "single.ch",
+    "tex.ch",
+    "trip.ch",
+    "wide.ch",
+])
+
+# The test of the sizes, which e-TeX and pdfTeX take as well.
+exports_files(
+    [
+        "big_test.sh",
+        "big/big.tex",
+        "big/texlive/big.dvi",
+        "big/texlive/big.log",
+    ],
+    visibility = [
+        "//engine/etex:__pkg__",
+        "//engine/pdftex:__pkg__",
+    ],
+)
+
+_TRIP_FILES = [
+    "trip.tex",
+    "trip.pl",
+    "trip1.in",
+    "trip2.in",
+    "tripin.log",
+    "trip.log",
+    "trip.fot",
+    "trip.typ",
+    "tripos.tex",
+]
+
+# The test's files side by side. Each is fetched into a repository of its own.
+genrule(
+    name = "trip_files",
+    srcs = [
+        "@engine_trip_tex//file",
+        "@engine_trip_pl//file",
+        "@engine_trip1_in//file",
+        "@engine_trip2_in//file",
+        "@engine_tripin_log//file",
+        "@engine_trip_log//file",
+        "@engine_trip_fot//file",
+        "@engine_trip_typ//file",
+        "@engine_tripos_tex//file",
+    ],
+    outs = ["trip/" + f for f in _TRIP_FILES],
+    cmd = "for f in $(SRCS); do cp $$f $(RULEDIR)/trip/; done",
+    visibility = [
+        "//engine/etex:__pkg__",
+        "//engine/pdftex:__pkg__",
+    ],
+)
+
+# Every file TeX writes during the test must be the one Knuth's TeX wrote:
+# tripin.log, trip.log, the terminal output, tripos.tex, and trip.dvi as
+# DVItype describes it. All four programs are translated from WEB.
+sh_test(
+    name = "trip_test",
+    size = "small",
+    srcs = ["trip_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:tex_trip)",
+        "$(rootpath //rust/programs:pltotf)",
+        "$(rootpath //rust/programs:tftopl)",
+        "$(rootpath //rust/programs:dvitype)",
+        "$(rootpath trip/trip.tex)",
+    ],
+    data = [
+        "trip/trip.tex",
+        ":trip_files",
+        "//rust/programs:dvitype",
+        "//rust/programs:pltotf",
+        "//rust/programs:tex_trip",
+        "//rust/programs:tftopl",
+    ],
+)
+
+# TeX with TeX Live's sizes. big/big.tex needs more fonts, control sequences
+# and memory than tex.web has room for, and the DVI file must be the one that
+# TeX Live 2023 wrote for it. big/tex.diff lists the lines of the transcript
+# that differ from TeX Live's, and none of them is about what TeX typesets or
+# how much memory it took.
+sh_test(
+    name = "big_test",
+    size = "small",
+    srcs = ["big_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:tex)",
+        "$(rootpath @engine_cmr10_tfm//file)",
+        "$(rootpath big/big.tex)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath big/tex.diff)",
+    ],
+    data = [
+        "big/big.tex",
+        "big/tex.diff",
+        "big/texlive/big.dvi",
+        "big/texlive/big.log",
+        "//engine:compare.sh",
+        "//rust/programs:tex",
+        "@engine_cmr10_tfm//file",
+    ],
+)

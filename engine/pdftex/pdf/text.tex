@@ -1,0 +1,39 @@
+% Text in a PDF file: fonts, their encodings and what is done to them. This one
+% is compressed.
+\pdfoutput=1 \pdfsuppressptexinfo=1 \pdfgentounicode=1
+\input plain
+\pdfglyphtounicode{A}{0041} \pdfglyphtounicode{ff}{0066 0066}
+\pdfglyphtounicode{alpha}{03B1}
+
+% One outline in four ways: as it is, slanted, extended, with an encoding of
+% its own.
+\pdfmapline{=cmsl10 CMR10 ".2 SlantFont" <cmr10.pfb}
+\pdfmapline{=cmss10 CMR10 " .8 ExtendFont " <cmr10.pfb}
+\pdfmapline{=cmtt9 CMR10 " SwappedEncoding ReEncodeFont " <[swapped.enc <cmr10.pfb}
+\pdfmapline{=cmbx9 CMBX9 <<cmbx9.pfb}
+\font\slanted=cmsl10 \font\narrow=cmss10 \font\swapped=cmtt9 \font\whole=cmbx9
+\font\ec=ecrm1000 \font\caps=cmcsc10 \font\virtual=virtual
+
+\def\text{Affine waffles, fifty of them; AVA To: ``quoted'' text -- and so on. }
+\text {\it\text}{\bf\text}{\tt\text}{\slanted\text}{\narrow\text}{\caps\text}
+\pdfnobuiltintounicode\whole
+{\swapped ABC abc} {\whole embedded in full} {\ec T1 \char228\char246\char252\char255}
+{\virtual ab}
+
+$$\sum_{i=1}^n\sqrt{\alpha_i\over 1+\beta^2}=\left(\int_0^\infty x\,dx\right)$$
+
+% The same page of a font at another size, expanded, protruding and spaced.
+\font\large=cmr10 scaled\magstep2 {\large\text}
+\pdffontexpand\tenrm 30 20 5 autoexpand
+\rpcode\tenrm`\.=700 \rpcode\tenrm`\,=700 \lpcode\tenrm`\A=50
+{\pdfadjustspacing=2 \pdfprotrudechars=2 \hsize=2.5in \text\text\text\par}
+\letterspacefont\spaced=\tenrm 100 {\spaced\text}
+\pdfcopyfont\copied=\large {\copied\text}
+\pdfincludechars\tensl{xyz}
+
+% Spaces for the readers that need them.
+\pdfinterwordspaceon Words with spaces between them. \pdffakespace
+\pdfinterwordspaceoff
+
+\font\again=cmr10 at 7.3pt \again \text\text\text
+\bye

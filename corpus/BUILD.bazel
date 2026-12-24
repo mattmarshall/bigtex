@@ -1,0 +1,109 @@
+"""The WEB sources and change files, under the names by which the Lean programs in
+//lean:BUILD.bazel read them.
+
+They are not in `lean/` because that directory would collide with Lean's own
+`Lean/` library on file systems that ignore case, such as macOS's.
+"""
+
+package(default_visibility = ["//lean:__subpackages__"])
+
+genrule(
+    name = "pdftex_web",
+    srcs = ["//lean:testdata/pdftex.web"],
+    outs = ["pdftex.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+genrule(
+    name = "tangle_web",
+    srcs = ["//lean:testdata/tangle.web"],
+    outs = ["tangle.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+# Knuth's tex.web (~25K lines), the third Pascal-WEB corpus we exercise
+# the translator on. Fetched via //engine:extensions.bzl (pinned to
+# TeX-Live/texlive-source @ a commit; sha256-verified).
+genrule(
+    name = "tex_web",
+    srcs = ["@engine_tex_web//file"],
+    outs = ["tex.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+# Knuth's mf.web (~23K lines), the fourth Pascal-WEB corpus.
+genrule(
+    name = "mf_web",
+    srcs = ["@engine_mf_web//file"],
+    outs = ["mf.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+# Knuth's pltotf.web (~2.5K lines, ~97 KB) — the smallest Pascal-WEB
+# program of the five we translate. Converts `.pl` font-metric
+# descriptions to binary `.tfm` files. Needed to bootstrap the TRIP
+# test (trip.pl → trip.tfm → \font\trip=trip in trip.tex).
+genrule(
+    name = "pltotf_web",
+    srcs = ["@engine_pltotf_web//file"],
+    outs = ["pltotf.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+# The rest of what //lean:*_rust_json reads. The Lean programs find their
+# sources by these paths.
+genrule(
+    name = "tftopl_web",
+    srcs = ["@engine_tftopl_web//file"],
+    outs = ["tftopl.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+genrule(
+    name = "dvitype_web",
+    srcs = ["@engine_dvitype_web//file"],
+    outs = ["dvitype.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+genrule(
+    name = "pdftex_2023_web",
+    srcs = ["@engine_pdftex_2023_web//file"],
+    outs = ["pdftex_2023.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+genrule(
+    name = "weave_web",
+    srcs = ["@engine_weave_web//file"],
+    outs = ["weave.web"],
+    cmd = "cp $(SRCS) $@",
+)
+
+# The change files, under the names the //lean/ToRust entries read them by.
+[
+    genrule(
+        name = name,
+        srcs = [src],
+        outs = [out],
+        cmd = "cp $(SRCS) $@",
+    )
+    for name, src, out in [
+        ("wide_ch", "//engine/tex:wide.ch", "wide.ch"),
+        ("tex_external_ch", "//engine/tex:external.ch", "tex_external.ch"),
+        ("tex_ch", "//engine/tex:tex.ch", "tex.ch"),
+        ("names_ch", "//engine/tex:names.ch", "names.ch"),
+        ("real_ch", "//engine/tex:real.ch", "real.ch"),
+        ("trip_ch", "//engine/tex:trip.ch", "trip.ch"),
+        ("single_ch", "//engine/tex:single.ch", "single.ch"),
+        ("etex_ch", "@engine_etex_ch//file", "etex.ch"),
+        ("etex_standalone_ch", "//engine/etex:standalone.ch", "etex_standalone.ch"),
+        ("etex_trip_ch", "//engine/etex:trip.ch", "etex_trip.ch"),
+        ("pdftex_standalone_ch", "//engine/pdftex:standalone.ch", "pdftex_standalone.ch"),
+        ("pdftex_newer_ch", "//engine/pdftex:newer.ch", "pdftex_newer.ch"),
+        ("pdftex_external_ch", "//engine/pdftex:external.ch", "pdftex_external.ch"),
+        ("pdftex_everyday_ch", "//engine/pdftex:everyday.ch", "pdftex_everyday.ch"),
+        ("pdftex_trip_ch", "//engine/pdftex:trip.ch", "pdftex_trip.ch"),
+        ("weave_sizes_ch", "//engine/weave:sizes.ch", "weave_sizes.ch"),
+    ]
+]

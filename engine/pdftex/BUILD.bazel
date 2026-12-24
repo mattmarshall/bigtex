@@ -1,0 +1,146 @@
+"""pdfTeX from pdftex.web: the change files, and the TRIP, e-TRIP and other tests
+as strict gates."""
+
+# standalone.ch lets pdftex.web stand without TeX Live's change files and C
+# headers, newer.ch does the same for what is newer than TeX Live 2023,
+# external.ch declares the routines that are written in Rust, and trip.ch makes
+# room for pdfTeX in the sizes of the TRIP test. everyday.ch has what TeX Live
+# configures for its pdfTeX formats. //lean:BUILD.bazel says which change files
+# make which program.
+exports_files([
+    "everyday.ch",
+    "external.ch",
+    "newer.ch",
+    "standalone.ch",
+    "trip.ch",
+])
+
+# Knuth's TRIP test, in compatibility mode and in extended mode. The
+# differences from Knuth's files, and between the two runs, must be exactly the
+# ones in expected/.
+sh_test(
+    name = "trip_test",
+    size = "small",
+    srcs = ["//engine/etex:trip_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:pdftex_trip)",
+        "$(rootpath //rust/programs:pltotf)",
+        "$(rootpath //rust/programs:dvitype)",
+        "$(rootpath //engine/tex:trip/trip.tex)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath expected/trip_compatibility.diff)",
+        "$(rootpath expected/trip_extended.diff)",
+    ],
+    data = [
+        "expected/trip_compatibility.diff",
+        "expected/trip_extended.diff",
+        "//engine:compare.sh",
+        "//engine/tex:trip/trip.tex",
+        "//engine/tex:trip_files",
+        "//rust/programs:dvitype",
+        "//rust/programs:pdftex_trip",
+        "//rust/programs:pltotf",
+    ],
+)
+
+# The e-TRIP test, with the master files of TeX Live's e-TeX. pdfTeX has
+# messages of its own, so the list of differences is longer than e-TeX's.
+sh_test(
+    name = "etrip_test",
+    size = "small",
+    srcs = ["//engine/etex:etrip_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:pdftex_etrip)",
+        "$(rootpath //rust/programs:pltotf)",
+        "$(rootpath //rust/programs:dvitype)",
+        "$(rootpath //engine/etex:etrip/etrip.tex)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath expected/etrip.diff)",
+    ],
+    data = [
+        "expected/etrip.diff",
+        "//engine:compare.sh",
+        "//engine/etex:etrip/etrip.tex",
+        "//engine/etex:etrip_files",
+        "//rust/programs:dvitype",
+        "//rust/programs:pdftex_etrip",
+        "//rust/programs:pltotf",
+    ],
+)
+
+# TeX Live's sizes: the test of //engine/tex:big_test. The DVI file is the same
+# one.
+sh_test(
+    name = "big_test",
+    size = "small",
+    srcs = ["//engine/tex:big_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:pdftex)",
+        "$(rootpath @engine_cmr10_tfm//file)",
+        "$(rootpath //engine/tex:big/big.tex)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath expected/big.diff)",
+    ],
+    data = [
+        "expected/big.diff",
+        "//engine:compare.sh",
+        "//engine/tex:big/big.tex",
+        "//engine/tex:big/texlive/big.dvi",
+        "//engine/tex:big/texlive/big.log",
+        "//rust/programs:pdftex",
+        "@engine_cmr10_tfm//file",
+    ],
+)
+
+# pdfTeX's own primitives, compared with what TeX Live's pdfTeX writes.
+sh_test(
+    name = "dvimode_test",
+    size = "small",
+    srcs = ["dvimode_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:pdftex)",
+        "$(rootpath @engine_cmr10_tfm//file)",
+        "$(rootpath dvimode/dvimode.tex)",
+        "$(rootpath //engine:compare.sh)",
+        "$(rootpath expected/dvimode.diff)",
+    ],
+    data = [
+        "dvimode/dvimode.tex",
+        "dvimode/texlive/dvimode.dvi",
+        "dvimode/texlive/dvimode.log",
+        "dvimode/texlive/dvimode.out",
+        "expected/dvimode.diff",
+        "//engine:compare.sh",
+        "//rust/programs:pdftex",
+        "@engine_cmr10_tfm//file",
+    ],
+)
+
+# PDF files, which must be those of TeX Live 2023. pdfTeX has since changed how
+# it places text, so this is a pdfTeX made from TeX Live 2023's pdftex.web.
+#
+# In pdf/fonts, unchanged, are Liberation Serif Italic (SIL Open Font License)
+# and the letters of Knuth's cmti10 for a printer of 600 dots per inch. The
+# images in pdf/images come from make.py beside them. pdf/broken.pdf is written by
+# hand and is broken on purpose.
+sh_test(
+    name = "pdf_test",
+    size = "small",
+    srcs = ["pdf_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:pdftex_2023)",
+        "$(rootpath pdf/text.tex)",
+        "$(rootpath //engine/plain:plain.tex)",
+        "$(rootpath //engine/fonts:cmr10.tfm)",
+        "$(rootpath //engine:compare.sh)",
+    ],
+    data = glob(["pdf/**"]) + [
+        "//engine:compare.sh",
+        "//engine/fonts",
+        "//engine/fonts:cmr10.tfm",
+        "//engine/fonts:outlines",
+        "//engine/plain:hyphen.tex",
+        "//engine/plain:plain.tex",
+        "//rust/programs:pdftex_2023",
+    ],
+)

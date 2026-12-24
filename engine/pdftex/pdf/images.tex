@@ -1,0 +1,69 @@
+% JPEG and PNG images of every kind: images/make.py made them. The file is written
+% three times: here, by gamma.tex with gamma corrections, and by old.tex for a
+% version of PDF that lacks transparency and 16-bit colors.
+\pdfoutput=1 \pdfsuppressptexinfo=1
+\input plain
+\pdfminorversion=5
+\ifx\corrected\undefined \else
+  \pdfimageapplygamma=1 \pdfgamma=1800 \pdfimagegamma=2000 \fi
+\ifx\simple\undefined \else
+  \pdfminorversion=3 \pdfimagehicolor=0 \pdfcompresslevel=0 \fi
+% Twice, with one size and with its own, and once more without another copy.
+\def\image#1{\hbox{\pdfximage height 1cm {#1}\pdfrefximage\pdflastximage
+  \the\pdflastximagecolordepth\ \pdfximage{#1}\pdfrefximage\pdflastximage
+  \pdfrefximage\pdflastximage}}
+\raggedbottom
+\image{images/cmyk.jpg}
+\image{images/gray.jpg}
+\image{images/progressive.jpg}
+\image{images/rgb.jpg}
+\image{images/0-1-gamma.png}
+\image{images/0-1-interlaced.png}
+\image{images/0-1.png}
+\image{images/0-16-gamma.png}
+\image{images/0-16-interlaced.png}
+\image{images/0-16.png}
+\image{images/0-2-gamma.png}
+\image{images/0-2-interlaced.png}
+\image{images/0-2.png}
+\image{images/0-4-gamma.png}
+\image{images/0-4-interlaced.png}
+\image{images/0-4.png}
+\image{images/0-8-gamma.png}
+\image{images/0-8-interlaced.png}
+\image{images/0-8-transparent.png}
+\image{images/0-8.png}
+\image{images/2-16-gamma.png}
+\image{images/2-16-interlaced.png}
+\image{images/2-16.png}
+\image{images/2-8-chunks.png}
+\image{images/2-8-gamma.png}
+\image{images/2-8-interlaced.png}
+\image{images/2-8-transparent.png}
+\image{images/2-8.png}
+\image{images/3-1-gamma.png}
+\image{images/3-1-interlaced.png}
+\image{images/3-1.png}
+\image{images/3-2-gamma.png}
+\image{images/3-2-interlaced.png}
+\image{images/3-2.png}
+\image{images/3-4-gamma.png}
+\image{images/3-4-interlaced.png}
+\image{images/3-4.png}
+\image{images/3-8-gamma.png}
+\image{images/3-8-interlaced.png}
+\image{images/3-8-transparent.png}
+\image{images/3-8.png}
+\image{images/4-16-gamma.png}
+\image{images/4-16-interlaced.png}
+\image{images/4-16.png}
+\image{images/4-8-gamma.png}
+\image{images/4-8-interlaced.png}
+\image{images/4-8.png}
+\image{images/6-16-gamma.png}
+\image{images/6-16-interlaced.png}
+\image{images/6-16.png}
+\image{images/6-8-gamma.png}
+\image{images/6-8-interlaced.png}
+\image{images/6-8.png}
+\bye

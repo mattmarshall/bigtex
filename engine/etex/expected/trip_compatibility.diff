@@ -1,0 +1,28 @@
+== tripin.log
+1c1
+< This is TeX, Version 3.141592653 (INITEX)  4 JUL 1776 12:00
+---
+> This is e-TeX, Version 3.141592653-2.6 (INITEX)  4 JUL 1776 12:00
+451c451
+< 1326 strings of total length 23633
+---
+> 1444 strings of total length 25253
+== trip.log
+1c1
+< This is TeX, Version 3.141592653 (preloaded format=trip 1776.7.4)  4 JUL 1776 12:00
+---
+> This is e-TeX, Version 3.141592653-2.6 (preloaded format=trip 1776.7.4)  4 JUL 1776 12:00
+7298,7299c7298,7299
+<  47 strings out of 1674
+<  253 string characters out of 8367
+---
+>  47 strings out of 1856
+>  253 string characters out of 14747
+== trip.fot
+1,3c1,2
+< This is TeX, Version 3.141592653 (INITEX)
+< ** &trip  trip 
+< (trip.tex ##
+---
+> This is e-TeX, Version 3.141592653-2.6 (INITEX)
+> **(trip.tex ##

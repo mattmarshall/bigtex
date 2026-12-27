@@ -18,7 +18,7 @@ bazel_dep(name = "rules_lean", version = "0.7.2")
 # `PascalH`, `Polyglot.Rust.Builders`), and `c_to_rust` is the translator from C
 # and C++ to Rust. The Lean toolchain is pinned to v4.30.0-rc2 to match the
 # atlas, because oleans only load in the version that wrote them.
-bazel_dep(name = "rules_lang", version = "0.8.0")
+bazel_dep(name = "rules_lang", version = "0.8.1")
 
 # rules_rust builds the translated programs, and `json_to_rust`, which prints the
 # Rust syntax trees that the translator writes.

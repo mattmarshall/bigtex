@@ -42,6 +42,12 @@ What the translation does:
 - **One struct, no `unsafe`.** The program's global variables are the fields of
   `Tex`, its 329 routines are methods, and every generated file starts with
   `#![forbid(unsafe_code)]`.
+- **Knuth's macros keep their names.** `tex.web` says `link(p)` for the link
+  field of a word of memory. TANGLE replaces it by `mem[p].hh.rh`; here it is a
+  method, `self.link(p)`, and `link(p):=q` is `self.set_link(p, q)`. That holds
+  for the macros that stand for a variable or a value. The rest, such as
+  `char_width(f)(i)`, are expanded as TANGLE does it. The translator also reads
+  the program with every macro expanded, and stops if the two differ.
 - **`memory_word` is bytes.** A record with variants becomes a byte array with
   an accessor pair for each field, so reading a word one way after writing it
   another is defined. Format files do not depend on the machine.

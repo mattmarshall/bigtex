@@ -5,8 +5,7 @@
 - `tangle.ch` — the web2c change file for tangle (TeX Live). 30 KB, 61 changes.
 - `pdftex.web` — pdfTeX's full integrated WEB source (before web2c change-files
   get tied in). 1.5 MB, 40 334 lines. The actual engine source; ~12× the size
-  of tangle.web. Used by `//lean:pdftex_parse_test` to push the same
-  diagnostic loop landed for tangle.web onto a real-engine workload.
+  of tangle.web.
 
 Source: github.com/TeX-Live/pdftex @ stable,
 `source/src/texk/web2c/{tangle.web,tangle.ch,pdftexdir/pdftex.web}`.

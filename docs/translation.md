@@ -39,9 +39,18 @@ What the translation does:
 
 - **Nothing is stubbed.** A construct the translator does not understand stops
   it with the line number. There are no fallbacks and no patches to the output.
-- **One struct, no `unsafe`.** The program's global variables are the fields of
-  `Tex`, its 329 routines are methods, and every generated file starts with
-  `#![forbid(unsafe_code)]`.
+- **One struct, no `unsafe`.** The translator makes the program's global variables the
+  fields of `Tex` and its 329 routines methods, and every crate starts with
+  `#![forbid(unsafe_code)]`. The next step divides the struct.
+- **Modules by topic.** Knuth's book has 55 parts, and only one call in five stays inside
+  its part. [`rust/regroup`](../rust/regroup/main.rs) reads a plan,
+  [`tex.plan`](../rust/regroup/plans/tex.plan), that says which parts make a module and
+  which variables belong together, such as those of `Memory` or `Fonts`. The rest is
+  computed: a routine that reaches only one of these structures, itself and through all
+  it calls, becomes its method (`self.memory.link(p)`), one that reaches none becomes a
+  function (`badness(t, s)`), and the others stay methods of `Tex`. The program then reads
+  its result back, undoes these steps, and stops unless every routine, constant and
+  variable is what the translator wrote. The tests run the regrouped programs.
 - **Knuth's macros keep their names.** `tex.web` says `link(p)` for the link
   field of a word of memory. TANGLE replaces it by `mem[p].hh.rh`; here it is a
   method, `self.link(p)`, and `link(p):=q` is `self.set_link(p, q)`. That holds
@@ -51,8 +60,8 @@ What the translation does:
 - **Knuth's commentary is the documentation.** The text of a section of
   `tex.web` stands on the first routine that the section declares, or on its part of
   the program, and a comment on the routine, field or constant that it follows; each
-  ends with its section number, such as §123. Each of the 55 parts is a module, such
-  as `part_09_dynamic_memory_allocation`. TeX that Markdown cannot show, such as an
+  ends with its section number, such as §123. A module has the text of its parts, and where
+  the text names a routine or a variable, the name is a link. TeX that Markdown cannot show, such as an
   alignment, stays as it is in a code block.
 - **`memory_word` is bytes.** A record with variants becomes a byte array with
   an accessor pair for each field, so reading a word one way after writing it

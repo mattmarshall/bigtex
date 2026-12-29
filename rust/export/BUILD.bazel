@@ -2,8 +2,8 @@
 
     bazel build //rust/export:workspace
 
-makes a Cargo workspace in bazel-bin/rust/export/workspace, with a file for each part of
-a WEB program and for each C file. CI puts it on the branch rust/vVERSION
+makes a Cargo workspace in bazel-bin/rust/export/workspace, with a file for each module
+of a program. CI puts it on the branch rust/vVERSION
 with publish.sh.
 """
 

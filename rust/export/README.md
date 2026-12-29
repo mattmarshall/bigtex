@@ -12,21 +12,26 @@ of the generated code. The commit messages name the commit of `main` they come f
 
 | | |
 | --- | --- |
-| [`tex/src/part_09_dynamic_memory_allocation.rs`](tex/src/part_09_dynamic_memory_allocation.rs) | One of the 55 parts of `tex.web`. Knuth's commentary is the documentation, and `§` gives the section of the book |
-| [`tex/src/part_38_breaking_paragraphs_into_lines.rs`](tex/src/part_38_breaking_paragraphs_into_lines.rs) | Line breaking |
-| [`tex/src/main.rs`](tex/src/main.rs) | The structure `Tex`, whose fields are the global variables, and `main` |
+| [`tex/src/lib.rs`](tex/src/lib.rs) | The list of TeX's modules, and the structure `Tex`, which has one structure for each topic |
+| [`tex/src/memory.rs`](tex/src/memory.rs) | Dynamic memory. Knuth's commentary is the documentation, and `§` gives the section of the book |
+| [`tex/src/paragraph.rs`](tex/src/paragraph.rs) | Line breaking |
 | [`mf/src`](mf/src) | METAFONT |
-| [`pdftex/src/pdftex_c`](pdftex/src/pdftex_c) | pdfTeX's C, xpdf, libpng and zlib, one Rust file for each C file |
+| [`pdftex/src/c`](pdftex/src/c) | pdfTeX's C, xpdf, libpng and zlib, one Rust file for each C file |
 | [`pascal_rt/src`](pascal_rt/src) | The runtime library, written by hand |
 
-`clock.rs`, `search.rs`, `regex.rs`, `args.rs`, `*_externals.rs` and the `main` functions
-are written by hand too. `main.rs` includes them with `include!`.
+The same documentation is at <https://mattmarshall.github.io/bigtex/>. The branch
+[`rust/v0.0.1`](https://github.com/mattmarshall/bigtex/tree/rust/v0.0.1) has the programs in
+the order of the books, with a file for each part.
+
+In `tex` and `pdftex` the modules `system::clock`, `system::search` and `system::regex`, and
+what joins the C to TeX, are written by hand too, and so are `args.rs` and the `main`
+functions.
 
 ## Build
 
 ```sh
 cargo build --release
-cargo doc --open -p tex --document-private-items
+cargo doc --open --no-deps -p tex
 ```
 
 It needs only Rust's standard library; with `cargo run`, add `--release`. bigtex's

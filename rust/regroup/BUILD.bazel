@@ -1,0 +1,28 @@
+"""`regroup` puts a translated program in order by topic. See main.rs.
+
+plans/NAME.plan says which topics the program NAME has, and plans/tex.plan what a plan
+can say.
+"""
+
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
+
+package(default_visibility = ["//visibility:public"])
+
+exports_files(glob(["plans/*.plan"]))
+
+rust_binary(
+    name = "regroup",
+    srcs = ["main.rs"],
+    edition = "2021",
+    deps = [
+        "@tex_rust_crates//:prettyplease",
+        "@tex_rust_crates//:proc-macro2",
+        "@tex_rust_crates//:quote",
+        "@tex_rust_crates//:syn",
+    ],
+)
+
+rust_test(
+    name = "regroup_test",
+    crate = ":regroup",
+)

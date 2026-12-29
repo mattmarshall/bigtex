@@ -9,6 +9,10 @@ etex.ch; `etex_trip` and `etex_etrip` are the two versions of it that the
 e-TRIP test asks for, the first with Knuth's single-precision glue and the
 second with TeX Live's. `pdftex`, `pdftex_trip` and `pdftex_etrip` are the same
 three of pdftex.web. Which change files each one has is in //lean:BUILD.bazel.
+
+A program with a `plan` is put in order by topic, by //rust/regroup, so its tests are
+tests of that too. The e-TeX programs have none: their code is not published, and all of
+it is in pdfTeX.
 """
 
 load("//web:rust.bzl", "web_rust_binary")
@@ -36,11 +40,12 @@ exports_files([
         ],
         json = "//lean:{}_rust_json".format(name),
         main = "tex.rs",
+        plan = plan,
     )
-    for name in [
-        "tex",
-        "etex",
-    ]
+    for name, plan in {
+        "tex": "tex",
+        "etex": None,
+    }.items()
 ]
 
 # pdfTeX has more: the C of TeX Live's pdfTeX, translated too, and in
@@ -60,6 +65,7 @@ exports_files([
         ],
         json = "//lean:{}_rust_json".format(name),
         main = "tex.rs",
+        plan = "pdftex",
     )
     for name in [
         "pdftex",
@@ -74,13 +80,14 @@ exports_files([
         name = name,
         json = "//lean:{}_rust_json".format(name),
         main = main,
+        plan = plan,
     )
-    for name, main in {
-        "tex_trip": "tex.rs",
-        "etex_trip": "tex.rs",
-        "etex_etrip": "tex.rs",
-        "mf": "mf.rs",
-    }.items()
+    for name, main, plan in [
+        ("tex_trip", "tex.rs", "tex"),
+        ("etex_trip", "tex.rs", None),
+        ("etex_etrip", "tex.rs", None),
+        ("mf", "mf.rs", "mf"),
+    ]
 ]
 
 [
@@ -89,6 +96,7 @@ exports_files([
         srcs = ["args.rs"],
         json = "//lean:{}_rust_json".format(name),
         main = name + ".rs",
+        plan = name,
     )
     for name in [
         "tangle",

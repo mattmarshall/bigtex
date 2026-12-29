@@ -1,0 +1,216 @@
+//! Part 6: Checking for ligature loops
+//!
+//! # §88
+//!
+//! We have programmed almost everything but the most interesting calculation of
+//! all, which has been saved for last as a special treat. TeX’s extended ligature
+//! mechanism allows unwary users to specify sequences of ligature replacements
+//! that never terminate. For example, the pair of commands
+//!
+//! ~~~text
+//! (/LIG $x$ $y$) (/LIG $y$ $x$)
+//! ~~~
+//!
+//! alternately replaces character `x` by character `y` and vice versa. A similar
+//! loop occurs if `(LIG/ $z$ $y$)` occurs in the program for `x` and
+//! `(LIG/ $z$ $x$)` occurs in the program for `y`.
+//!
+//! More complicated loops are also possible. For example, suppose the ligature
+//! programs for `x` and `y` are
+//!
+//! ~~~text
+//! \vcenter{\halign{#\hfil\cr
+//! \.{(LABEL $x$)(/LIG/ $z$ $w$)(/LIG/> $w$ $y$)} \dots,\cr
+//! \.{(LABEL $y$)(LIG $w$ $x$)} \dots;\cr}}
+//! ~~~
+//!
+//! then the adjacent characters `xz` change to `xwz`, `xywz`, `xxz`, `xxwz`,
+//! …, ad infinitum.
+//!
+//! # §89
+//!
+//! To detect such loops, `TFtoPL` attempts to evaluate the function
+//! `f(x,y)` for all character pairs `x` and `y`, where `f` is defined as
+//! follows: If the current character is `x` and the next character is
+//! `y`, we say the “cursor” is between `x` and `y`; when the cursor
+//! first moves past `y`, the character immediately to its left is
+//! `f(x,y)`. This function is defined if and only if no infinite loop is
+//! generated when the cursor is between `x` and `y`.
+//!
+//! The function `f(x,y)` can be defined recursively. It turns out that all pairs
+//! `(x,y)` belong to one of five classes. The simplest class has `f(x,y)=y`; this
+//! happens if there’s no ligature between `x` and `y`, or in the cases
+//! `LIG/>` and `/LIG/>>`. Another simple class arises when there’s a
+//! `LIG` or `/LIG>` between `x` and `y`, generating the character `z`;
+//! then `f(x,y)=z`. Otherwise we always have `f(x,y)` equal to
+//! either `f(x,z)` or `f(z,y)` or `f(f(x,z),y)`, where `z` is the inserted
+//! ligature character.
+//!
+//! The first two of these classes can be merged; we can also consider
+//! `(x,y)` to belong to the simple class when `f(x,y)` has been evaluated.
+//! For technical reasons we allow `x` to be 256 (for the boundary character
+//! at the left) or 257 (in cases when an error has been detected).
+//!
+//! For each pair `(x,y)` having a ligature program step, we store
+//! `(x,y)` in a hash table from which the values `z` and `class` can be read.
+//!
+//! # §93
+//!
+//! We must store kern commands as well as ligature commands, because the former
+//! might make the latter inapplicable.
+use super::*;
+/// `f(x,y)=f(f(x,z),y)`.
+///
+/// §89
+pub const BOTH_Z: i32 = 3;
+/// `f(x,y)=f(z,y)`.
+///
+/// §89
+pub const LEFT_Z: i32 = 1;
+/// `f(x,y)` is being evaluated.
+///
+/// §89
+pub const PENDING: i32 = 4;
+/// `f(x,y)=f(x,z)`.
+///
+/// §89
+pub const RIGHT_Z: i32 = 2;
+/// `f(x,y)=z`.
+///
+/// §89
+pub const SIMPLE: i32 = 0;
+impl Tftopl {
+    /// Enter data for character `c` and command `i`.
+    ///
+    /// We use an “ordered hash table” with linear probing, because such a table
+    /// is efficient when the lookup of a random key tends to be unsuccessful.
+    ///
+    /// §92
+    pub fn hash_input(&mut self) {
+        let mut cc: i32 = 0;
+        let mut zz: i32 = 0;
+        let mut y: i32 = 0;
+        let mut key: i32 = 0;
+        let mut t: i32 = 0;
+        if self.hash_ptr == HASH_SIZE {
+            return;
+        }
+        self.k = 4 * (self.lig_kern_base + self.i);
+        y = self.tfm[(self.k + 1 + 1000) as usize] as i32;
+        t = self.tfm[(self.k + 2 + 1000) as usize] as i32;
+        cc = SIMPLE;
+        zz = self.tfm[(self.k + 3 + 1000) as usize] as i32;
+        if t >= KERN_FLAG {
+            zz = y;
+        } else {
+            match t {
+                0 | 6 => {}
+                5 | 11 => {
+                    zz = y;
+                }
+                1 | 7 => {
+                    cc = LEFT_Z;
+                }
+                2 => {
+                    cc = RIGHT_Z;
+                }
+                3 => {
+                    cc = BOTH_Z;
+                }
+                _ => {}
+            };
+        };
+        key = 256 * self.c + y + 1;
+        self.h = 1009 * key % HASH_SIZE;
+        while self.hash[self.h as usize] > 0 {
+            if self.hash[self.h as usize] <= key {
+                if self.hash[self.h as usize] == key {
+                    return;
+                }
+                t = self.hash[self.h as usize];
+                self.hash[self.h as usize] = key;
+                key = t;
+                t = self.class[self.h as usize] as i32;
+                self.class[self.h as usize] = cc as u8;
+                cc = t;
+                t = self.lig_z[self.h as usize] as i32;
+                self.lig_z[self.h as usize] = zz as u16;
+                zz = t;
+            }
+            if self.h > 0 {
+                self.h -= 1;
+            } else {
+                self.h = HASH_SIZE;
+            };
+        }
+        self.hash[self.h as usize] = key;
+        self.class[self.h as usize] = cc as u8;
+        self.lig_z[self.h as usize] = zz as u16;
+        self.hash_ptr += 1;
+        self.hash_list[self.hash_ptr as usize] = self.h as u16;
+    }
+    /// Compute `f(x,y)` with hashtable lookup.
+    ///
+    /// Evaluation of `f(x,y)` is handled by two mutually recursive procedures.
+    /// Kind of a neat algorithm, generalizing a depth-first search.
+    ///
+    /// §94
+    pub fn eval(&mut self, mut x: i32, mut y: i32) -> i32 {
+        let mut ret: i32 = 0;
+        let mut key: i32 = 0;
+        key = 256 * x + y + 1;
+        self.h = 1009 * key % HASH_SIZE;
+        while self.hash[self.h as usize] > key {
+            if self.h > 0 {
+                self.h -= 1;
+            } else {
+                self.h = HASH_SIZE;
+            };
+        }
+        if self.hash[self.h as usize] < key {
+            ret = y;
+        } else {
+            ret = self.f(self.h, x, y);
+        };
+        ret
+    }
+    /// Pascal’s beastly convention for `forward` declarations prevents us from
+    /// saying `function f(h,x,y:index):index` here.
+    ///
+    /// §95
+    pub fn f(&mut self, mut h: i32, mut x: i32, mut y: i32) -> i32 {
+        let mut ret: i32 = 0;
+        match self.class[h as usize] as i32 {
+            SIMPLE => {}
+            LEFT_Z => {
+                self.class[h as usize] = PENDING as u8;
+                self.lig_z[h as usize] = self.eval(self.lig_z[h as usize] as i32, y)
+                    as u16;
+                self.class[h as usize] = SIMPLE as u8;
+            }
+            RIGHT_Z => {
+                self.class[h as usize] = PENDING as u8;
+                self.lig_z[h as usize] = self.eval(x, self.lig_z[h as usize] as i32)
+                    as u16;
+                self.class[h as usize] = SIMPLE as u8;
+            }
+            BOTH_Z => {
+                self.class[h as usize] = PENDING as u8;
+                self.lig_z[h as usize] = {
+                    let t0 = self.eval(x, self.lig_z[h as usize] as i32);
+                    self.eval(t0, y)
+                } as u16;
+                self.class[h as usize] = SIMPLE as u8;
+            }
+            PENDING => {
+                self.x_lig_cycle = x;
+                self.y_lig_cycle = y;
+                self.lig_z[h as usize] = 257;
+                self.class[h as usize] = SIMPLE as u8;
+            }
+            _ => {}
+        };
+        ret = self.lig_z[h as usize] as i32;
+        ret
+    }
+}

@@ -1,0 +1,2371 @@
+//! Part 21: Subdivision into octants
+//!
+//! # §386
+//!
+//! When METAFONT digitizes a path, it reduces the problem to the special
+//! case of paths that travel in “first octant” directions; i.e.,
+//! each cubic `z(t)=(x(t),y(t))` being digitized will have the property
+//! that `0≤y'(t)≤x'(t)`. This assumption makes digitizing simpler
+//! and faster than if the direction of motion has to be tested repeatedly.
+//!
+//! When `z(t)` is cubic, `x'(t)` and `y'(t)` are quadratic, hence the four
+//! polynomials `x'(t)`, `y'(t)`, `x'(t)-y'(t)`, and `x'(t)+y'(t)` cross
+//! through 0 at most twice each. If we subdivide the given cubic at these
+//! places, we get at most nine subintervals in each of which
+//! `x'(t)`, `y'(t)`, `x'(t)-y'(t)`, and `x'(t)+y'(t)` all have a constant
+//! sign. The curve can be transformed in each of these subintervals so that
+//! it travels entirely in first octant directions, if we reflect `x ↔ -x`,
+//! `y ↔ -y`, and/or `x ↔ y` as necessary. (Incidentally, it can be
+//! shown that a cubic such that `x'(t)=16(2t-1)^2+2(2t-1)-1` and
+//! `y'(t)=8(2t-1)^2+4(2t-1)` does indeed split into nine subintervals.)
+//!
+//! # §392
+//!
+//! The general bisection method is quite simple when `n=2`, hence
+//! `crossing_point` does not take much time. At each stage in the
+//! recursion we have a subinterval defined by `l` and `j` such that
+//! `B(a,b,c;2^(-l)(j+t))=B(x_0,x_1,x_2;t)`, and we want to “zero in” on
+//! the subinterval where `x_0≥0` and `min(x_1,x_2)<0`.
+//!
+//! It is convenient for purposes of calculation to combine the values
+//! of `l` and `j` in a single variable `d=2^l+j`, because the operation
+//! of bisection then corresponds simply to doubling `d` and possibly
+//! adding 1. Furthermore it proves to be convenient to modify
+//! our previous conventions for bisection slightly, maintaining the
+//! variables `X_0=2^lx_0`, `X_1=2^l(x_0-x_1)`, and `X_2=2^l(x_1-x_2)`.
+//! With these variables the conditions `x_0≥0` and `min(x_1,x_2)<0` are
+//! equivalent to `max(X_1,X_1+X_2)>X_0≥0`.
+//!
+//! The following code maintains the invariant relations
+//! `0≤x0<max(x1,x1+x2)`,
+//! `|x1|<2^30`, `|x2|<2^30`;
+//! it has been constructed in such a way that no arithmetic overflow
+//! will occur if the inputs satisfy
+//! `a<2^30`, `|a-b|<2^30`, and `|b-c|<2^30`.
+//!
+//! # §393
+//!
+//! Octant subdivision is applied only to cycles, i.e., to closed paths.
+//! A “cycle spec” is a data structure that contains specifications of
+//! cubic curves and octant mappings for the cycle that has been subdivided
+//! into segments belonging to single octants. It is composed entirely of
+//! knot nodes, similar to those in the representation of paths; but the
+//! `explicit` type indications have been replaced by positive numbers
+//! that give further information. Additional `endpoint` data is also
+//! inserted at the octant boundaries.
+//!
+//! Recall that a cubic polynomial is represented by four control points
+//! that appear in adjacent nodes `p` and `q` of a knot list. The `x` coordinates
+//! are `x_coord(p)`, `right_x(p)`, `left_x(q)`, and `x_coord(q)`; the
+//! `y` coordinates are similar. We shall call this “the cubic following `p`”
+//! or “the cubic between `p` and `q`” or “the cubic preceding `q`.”
+//!
+//! Cycle specs are circular lists of cubic curves mixed with octant
+//! boundaries. Like cubics, the octant boundaries are represented in
+//! consecutive knot nodes `p` and `q`. In such cases `right_type(p)= left_type(q)=endpoint`, and the fields `right_x(p)`, `right_y(p)`,
+//! `left_x(q)`, and `left_y(q)` are replaced by other fields called
+//! `right_octant(p)`, `right_transition(p)`, `left_octant(q)`, and
+//! `left_transition(q)`, respectively. For example, when the curve direction
+//! moves from the third octant to the fourth octant, the boundary nodes say
+//! `right_octant(p)=third_octant`, `left_octant(q)=fourth_octant`,
+//! and `right_transition(p)=left_transition(q)=diagonal`. A `diagonal`
+//! transition occurs when moving between octants 1 & 2, 3 & 4, 5 & 6, or
+//! 7 & 8; an `axis` transition occurs when moving between octants 8 & 1,
+//! 2 & 3, 4 & 5, 6 & 7. (Such transition information is redundant
+//! but convenient.) Fields `x_coord(p)` and `y_coord(p)` will contain
+//! coordinates of the transition point after rotation from third octant
+//! to first octant; i.e., if the true coordinates are `(x,y)`, the
+//! coordinates `(y,-x)` will appear in node `p`. Similarly, a fourth-octant
+//! transformation will have been applied after the transition, so
+//! we will have `x_coord(q)=` and `y_coord(q)=y`.
+//!
+//! The cubic between `p` and `q` will contain positive numbers in the
+//! fields `right_type(p)` and `left_type(q)`; this makes cubics
+//! distinguishable from octant boundaries, because `endpoint=0`.
+//! The value of `right_type(p)` will be the current octant code,
+//! during the time that cycle specs are being constructed; it will
+//! refer later to a pen offset position, if the envelope of a cycle is
+//! being computed. A cubic that comes from some subinterval of the `k`th
+//! step in the original cyclic path will have `left_type(q)=k`.
+//!
+//! # §395
+//!
+//! Symbolic octant direction names are kept in the `octant_dir` array.
+//!
+//! # §399
+//!
+//! If the segment numbers on the cycle are `t_1`, `t_2`, …, `t_m`,
+//! and if `m<=max_quarterword`,
+//! we have `t_(k-1)≤t_k` except for at most one value of `k`. If there are
+//! no exceptions, `f` will point to `t_1`; otherwise it will point to the
+//! exceptional `t_k`.
+//!
+//! There is at least one segment number (i.e., we always have `m>0`), because
+//! `print_strange` is never called upon to display an entirely “dead” cycle.
+//!
+//! # §401
+//!
+//! When two octant boundaries are adjacent, the path is simply changing direction
+//! without moving. Such octant directions are shown in parentheses.
+//!
+//! # §403
+//!
+//! The `make_spec` routine has an interesting side effect, namely to set
+//! the global variable `turning_number` to the number of times the tangent
+//! vector of the given cyclic path winds around the origin.
+//!
+//! Another global variable `cur_spec` points to the specification as it is
+//! being made, since several subroutines must go to work on it.
+//!
+//! And there are two global variables that affect the rounding
+//! decisions, as we’ll see later; they are called `cur_pen` and `cur_path_type`.
+//! The latter will be `double_path_code` if `make_spec` is being
+//! applied to a double path.
+//!
+//! # §404
+//!
+//! First we do a simple preprocessing step. The segment numbers inserted
+//! here will propagate to all descendants of cubics that are split into
+//! subintervals. These numbers must be nonzero, but otherwise they are
+//! present merely for diagnostic purposes. The cubic from `p` to `q`
+//! that represents “time interval” `(t-1)..t` usually has `left_type(q)=t`,
+//! except when `t` is too large to be stored in a quarterword.
+//!
+//! # §407
+//!
+//! ~~~text
+//! All three subdivision processes are similar, so it's possible to
+//! get the general idea by studying the first one (which is the simplest).
+//! The calculation makes use of the fact that the derivatives of
+//! Bernshte{\u\i}n polynomials satisfy
+//! $B'(z_0,z_1,\ldots,z_n;t)=nB(z_1-z_0,\ldots,z_n-z_{n-1};t)$.
+//! ~~~
+//!
+//! When this routine begins, `right_type(p)` is `explicit`; we should
+//! set `right_type(p):=first_octant`. However, no assignment is made,
+//! because `explicit=first_octant`. The author apologizes for using
+//! such trickery here; it is really hard to do redundant computations
+//! just for the sake of purity.
+//!
+//! # §408
+//!
+//! If `del1=del2=del3=0`, it’s impossible to obey the title of this
+//! section. We just set `del=0` in that case.
+//!
+//! # §409
+//!
+//! During the subdivision phases of `make_spec`, the `x_coord` and `y_coord`
+//! fields of node `q` are not transformed to agree with the octant
+//! stated in `right_type(p)`; they remain consistent with `right_type(q)`.
+//! But `left_x(q)` and `left_y(q)` are governed by `right_type(p)`.
+//!
+//! # §411
+//!
+//! Since `x'(t)` is a quadratic equation, it can cross through zero
+//! at most twice. When it does cross zero, we make doubly sure that the
+//! derivative is really zero at the splitting point, in case rounding errors
+//! have caused the split cubic to have an apparently nonzero derivative.
+//! We also make sure that the split cubic is monotonic.
+//!
+//! # §413
+//!
+//! The process of subdivision with respect to `y'` is like that with respect
+//! to `x'`, with the slight additional complication that two or three cubics
+//! might now appear between `p` and `q`.
+//!
+//! # §417
+//!
+//! If the cubic is constant in `y` and increasing in `x`, we have classified
+//! it as traveling in the first octant. If the cubic is constant
+//! in `y` and decreasing in `x`, it is desirable to classify it as traveling
+//! in the fifth octant (not the fourth), because autorounding will be consistent
+//! with respect to doublepaths only if the octant number changes by four when
+//! the path is reversed. Therefore we negate the `y` coordinates
+//! when they are constant but the curve is decreasing in `x`; this gives
+//! the desired result except in pathological paths.
+//!
+//! If the cubic is “dead,” i.e., constant in both `x` and `y`, we remove
+//! it unless it is the only cubic in the entire path. We `goto continue`
+//! if it wasn’t the final cubic, so that the test `p=cur_spec` does not
+//! falsely imply that all cubics have been processed.
+//!
+//! # §418
+//!
+//! A similar correction to octant codes deserves to be made when `x` is
+//! constant and `y` is decreasing.
+//!
+//! # §422
+//!
+//! The swapping here doesn’t simply interchange `x` and `y` values,
+//! because the coordinates are skewed. It turns out that this is easier
+//! than ordinary swapping, because it can be done in two assignment statements
+//! rather than three.
+//!
+//! # §424
+//!
+//! A somewhat tedious case analysis is carried out here to make sure that
+//! nasty rounding errors don’t destroy our assumptions of monotonicity.
+//!
+//! # §427
+//!
+//! The global arrays used by `make_safe` are accompanied by an array of
+//! pointers into the current knot list.
+//!
+//! # §430
+//!
+//! A global variable called `cur_gran` is used instead of `internal[ granularity]`, because we want to work with a number that’s guaranteed to
+//! be positive.
+//!
+//! # §434
+//!
+//! When `x` has been negated, the `octant` codes are even. We allow
+//! for an error of up to .01 pixel (i.e., 655 `scaled` units) in the
+//! derivative calculations at transition nodes.
+//!
+//! # §435
+//!
+//! When we study the data representation for pens, we’ll learn that the
+//! `x` coordinate of the current pen’s west edge is
+//!
+//! ~~~text
+//! y_coord(link(cur_pen+seventh_octant)),
+//! ~~~
+//!
+//! and that there are similar ways to address other important offsets.
+//!
+//! # §436
+//!
+//! The monotone transformation computed here with fixed-point arithmetic is
+//! guaranteed to take consecutive `before` values `(b,b')` into consecutive
+//! `after` values `(a,a')`, even in the presence of rounding errors,
+//! as long as `|b-b'|<2^28`.
+//!
+//! # §437
+//!
+//! When `y` has been negated, the `octant` codes are `>negate_y`. Otherwise
+//! these routines are essentially identical to the routines for `x` coordinates
+//! that we have just seen.
+//!
+//! # §441
+//!
+//! We negate the skewed `x` coordinates in the before-and-after table when
+//! the octant code is greater than `switch_x_and_y`.
+//!
+//! # §442
+//!
+//! In octants whose code number is even, `x` has been
+//! negated; we want to round ambiguous cases downward instead of upward,
+//! so that the rounding will be consistent with octants whose code
+//! number is odd. This downward bias can be achieved by
+//! subtracting 1 from the first argument of `good_val`.
+//!
+//! # §443
+//!
+//! (It seems a shame to compute these compromise offsets repeatedly. The
+//! author would have stored them directly in the pen data structure, if the
+//! granularity had been constant.)
+//!
+//! # §445
+//!
+//! In node `p`, the coordinates `(b,d)` will be rounded to `(a,c)`;
+//! in node `pp`, the coordinates `(bb,dd)` will be rounded to `(aa,cc)`.
+//! (We transform the values from node `pp` so that they agree with the
+//! conventions of node `p`.)
+//!
+//! If `aa<>bb`, we know that `abs(right_type(p)-right_type(pp))=switch_x_and_y`.
+//!
+//! # §447
+//!
+//! Here we get rid of “dead” cubics, i.e., polynomials that don’t move at
+//! all when `t` changes, since the subdivision process might have introduced
+//! such things.  If the cycle reduces to a single point, however, we are left
+//! with a single dead cubic that will not be removed until later.
+//!
+//! # §448
+//!
+//! Finally we come to the last steps of `make_spec`, when boundary nodes
+//! are inserted between cubics that move in different octants. The main
+//! complication remaining arises from consecutive cubics whose octants
+//! are not adjacent; we should insert more than one octant boundary
+//! at such sharp turns, so that the envelope-forming routine will work.
+//!
+//! For this purpose, conversion tables between numeric and Gray codes for
+//! octants are desirable.
+//!
+//! # §450
+//!
+//! The main loop for boundary insertion deals with three consecutive
+//! nodes `p,q,r`.
+//!
+//! # §452
+//!
+//! The case `q=r` occurs if and only if `p=q=r=cur_spec`, when we want to turn
+//! `360^∘` in eight steps and then remove a solitary dead cubic.
+//! The program below happens to work in that case, but the reader isn’t
+//! expected to understand why.
+//!
+//! # §454
+//!
+//! A tricky question arises when a path jumps four octants. We want the
+//! direction of turning to be counterclockwise if the curve has changed
+//! direction by `180^∘`, or by something so close to `180^∘` that
+//! the difference is probably due to rounding errors; otherwise we want to
+//! turn through an angle of less than `180^∘`. This decision needs to
+//! be made even when a curve seems to have jumped only three octants, since
+//! a curve may approach direction `(-1,0)` from the fourth octant, then
+//! it might leave from direction `(+1,0)` into the first.
+//!
+//! The following code solves the problem by analyzing the incoming
+//! direction `(dx1,dy1)` and the outgoing direction `(dx2,dy2)`.
+//!
+//! # §455
+//!
+//! Actually the turnarounds just computed will be clockwise,
+//! not counterclockwise, if
+//! the global variable `rev_turns` is `true`; it is usually `false`.
+//!
+//! # §459
+//!
+//! Now it remains to insert the redundant
+//! transition information into the `left_transition`
+//! and `right_transition` fields between adjacent octants, in the octant
+//! boundary nodes that have just been inserted between `link(p)` and `q`.
+//! The turning number is easily computed from these transitions.
+use super::*;
+/// Command modifier for ‘`also`’.
+///
+/// §403
+pub const ALSO_CODE: i32 = 2;
+/// A transition across the `x'`- or `y'`-axis.
+///
+/// §393
+pub const AXIS: i32 = 0;
+/// Command modifier for ‘`contour`’.
+///
+/// §403
+pub const CONTOUR_CODE: i32 = 1;
+/// A transition where `y'=±x'`.
+///
+/// §393
+pub const DIAGONAL: i32 = 1;
+/// Command modifier for ‘`doublepath`’.
+///
+/// §403
+pub const DOUBLE_PATH_CODE: i32 = 0;
+impl Mf {
+    /// §435
+    pub fn north_edge(&self, p: i32) -> i32 {
+        self.y_coord(self.link(p + FOURTH_OCTANT))
+    }
+    /// §435
+    pub fn south_edge(&self, p: i32) -> i32 {
+        self.y_coord(self.link(p + FIRST_OCTANT))
+    }
+    /// §435
+    pub fn east_edge(&self, p: i32) -> i32 {
+        self.y_coord(self.link(p + SECOND_OCTANT))
+    }
+    /// §435
+    pub fn west_edge(&self, p: i32) -> i32 {
+        self.y_coord(self.link(p + SEVENTH_OCTANT))
+    }
+    /// §442
+    pub fn diag_offset(&self, p: i32) -> i32 {
+        self.x_coord(self.info(self.link(self.cur_pen + p)))
+    }
+    /// Conversely, the following subroutine sets `cur_x` and
+    /// `cur_y` to the original coordinate values of a point, given an octant
+    /// code and the point’s coordinates `(x,y)` after they have been mapped into
+    /// the first octant and skewed.
+    ///
+    /// §388
+    pub fn unskew(&mut self, mut x: i32, mut y: i32, mut octant: i32) {
+        match octant {
+            FIRST_OCTANT => {
+                self.cur_x = x + y;
+                self.cur_y = y;
+            }
+            SECOND_OCTANT => {
+                self.cur_x = y;
+                self.cur_y = x + y;
+            }
+            THIRD_OCTANT => {
+                self.cur_x = -y;
+                self.cur_y = x + y;
+            }
+            FOURTH_OCTANT => {
+                self.cur_x = -x - y;
+                self.cur_y = y;
+            }
+            FIFTH_OCTANT => {
+                self.cur_x = -x - y;
+                self.cur_y = -y;
+            }
+            SIXTH_OCTANT => {
+                self.cur_x = -y;
+                self.cur_y = -x - y;
+            }
+            SEVENTH_OCTANT => {
+                self.cur_x = y;
+                self.cur_y = -x - y;
+            }
+            EIGHTH_OCTANT => {
+                self.cur_x = x + y;
+                self.cur_y = -y;
+            }
+            _ => {}
+        };
+    }
+    /// The transformation that rotates coordinates, so that first octant motion
+    /// can be assumed, is defined by the `skew` subroutine, which sets global
+    /// variables `cur_x` and `cur_y` to the values that are appropriate in a
+    /// given octant.  (Octants are encoded as they were in the `n_arg` subroutine.)
+    ///
+    /// This transformation is “skewed” by replacing `(x,y)` by `(x-y,y)`,
+    /// once first octant motion has been established. It turns out that
+    /// skewed coordinates are somewhat better to work with when curves are
+    /// actually digitized.
+    ///
+    /// §387
+    pub fn skew(&mut self, mut x: i32, mut y: i32, mut octant: i32) {
+        match octant {
+            FIRST_OCTANT => {
+                self.cur_x = x - y;
+                self.cur_y = y;
+            }
+            SECOND_OCTANT => {
+                self.cur_x = y - x;
+                self.cur_y = x;
+            }
+            THIRD_OCTANT => {
+                self.cur_x = y + x;
+                self.cur_y = -x;
+            }
+            FOURTH_OCTANT => {
+                self.cur_x = -x - y;
+                self.cur_y = y;
+            }
+            FIFTH_OCTANT => {
+                self.cur_x = -x + y;
+                self.cur_y = -y;
+            }
+            SIXTH_OCTANT => {
+                self.cur_x = -y + x;
+                self.cur_y = -x;
+            }
+            SEVENTH_OCTANT => {
+                self.cur_x = -y - x;
+                self.cur_y = x;
+            }
+            EIGHTH_OCTANT => {
+                self.cur_x = x + y;
+                self.cur_y = -y;
+            }
+            _ => {}
+        };
+    }
+    /// The conversion to skewed and rotated coordinates takes place in
+    /// stages, and at one point in the transformation we will have negated the
+    /// `x` and/or `y` coordinates so as to make curves travel in the first
+    /// *quadrant*. At this point the relevant “octant” code will be
+    /// either `first_octant` (when no transformation has been done),
+    /// or `fourth_octant=first_octant+negate_x` (when `x` has been negated),
+    /// or `fifth_octant=first_octant+negate_x+negate_y` (when both have been
+    /// negated), or `eighth_octant=first_octant+negate_y` (when `y` has been
+    /// negated). The `abnegate` routine is sometimes needed to convert
+    /// from one of these transformations to another.
+    ///
+    /// §390
+    pub fn abnegate(
+        &mut self,
+        mut x: i32,
+        mut y: i32,
+        mut octant_before: i32,
+        mut octant_after: i32,
+    ) {
+        if odd(octant_before) == odd(octant_after) {
+            self.cur_x = x;
+        } else {
+            self.cur_x = -x;
+        };
+        if (octant_before > NEGATE_Y) == (octant_after > NEGATE_Y) {
+            self.cur_y = y;
+        } else {
+            self.cur_y = -y;
+        };
+    }
+    /// Now here’s a subroutine that’s handy for subdivision: Given a
+    /// quadratic polynomial `B(a,b,c;t)`, the `crossing_point` function
+    /// returns the unique `fraction` value `t` between 0 and 1 at which
+    /// `B(a,b,c;t)` changes from positive to negative, or returns
+    /// `t=fraction_one+1` if no such value exists. If `a<0` (so that `B(a,b,c;t)`
+    /// is already negative at `t=0`), `crossing_point` returns the value zero.
+    ///
+    /// §391
+    pub fn crossing_point(&mut self, mut a: i32, mut b: i32, mut c: i32) -> i32 {
+        let mut ret: i32 = 0;
+        let mut d: i32 = 0;
+        let mut x: i32 = 0;
+        let mut xx: i32 = 0;
+        let mut x0: i32 = 0;
+        let mut x1: i32 = 0;
+        let mut x2: i32 = 0;
+        if a < 0 {
+            ret = 0;
+            return ret;
+        }
+        if c >= 0 {
+            if b >= 0 {
+                if c > 0 {
+                    ret = 268435457;
+                    return ret;
+                } else if a == 0 && b == 0 {
+                    ret = 268435457;
+                    return ret;
+                } else {
+                    ret = 268435456;
+                    return ret;
+                };
+            }
+            if a == 0 {
+                ret = 0;
+                return ret;
+            }
+        } else if a == 0 {
+            if b <= 0 {
+                ret = 0;
+                return ret;
+            }
+        }
+        d = 1;
+        x0 = a;
+        x1 = a - b;
+        x2 = b - c;
+        loop {
+            x = (x1 + x2) / 2;
+            if x1 - x0 > x0 {
+                x2 = x;
+                x0 += x0;
+                d += d;
+            } else {
+                xx = x1 + x - x0;
+                if xx > x0 {
+                    x2 = x;
+                    x0 += x0;
+                    d += d;
+                } else {
+                    x0 -= xx;
+                    if x <= x0 {
+                        if x + x2 <= x0 {
+                            ret = 268435457;
+                            return ret;
+                        }
+                    }
+                    x1 = x;
+                    d = d + d + 1;
+                };
+            };
+            if d >= 268435456 {
+                break;
+            }
+        };
+        ret = d - 268435456;
+        ret
+    }
+    /// Here’s a routine that prints a cycle spec in symbolic form, so that it
+    /// is possible to see what subdivision has been made.  The point coordinates
+    /// are converted back from METAFONT’s internal “rotated” form to the external
+    /// “true” form. The global variable `cur_spec` should point to a knot just
+    /// after the beginning of an octant boundary, i.e., such that
+    /// `left_type(cur_spec)=endpoint`.
+    ///
+    /// §394
+    pub fn print_spec(&mut self, mut s: i32) {
+        let mut p: i32 = 0;
+        let mut q: i32 = 0;
+        let mut octant: i32 = 0;
+        self.print_diagnostic(544, s, true);
+        p = self.cur_spec;
+        octant = self.left_x(p);
+        self.print_ln();
+        self.unskew(
+            self.x_coord(self.cur_spec),
+            self.y_coord(self.cur_spec),
+            octant,
+        );
+        self.print_two(self.cur_x, self.cur_y);
+        self.print(545);
+        'l30: loop {
+            self.print(self.octant_dir[(octant - 1) as usize] as i32);
+            self.print_char(39);
+            'l45: loop {
+                q = self.link(p);
+                if self.right_type(p) == ENDPOINT {
+                    break 'l45;
+                }
+                self.print_nl(556);
+                self.unskew(self.right_x(p), self.right_y(p), octant);
+                self.print_two(self.cur_x, self.cur_y);
+                self.print(523);
+                self.unskew(self.left_x(q), self.left_y(q), octant);
+                self.print_two(self.cur_x, self.cur_y);
+                self.print_nl(520);
+                self.unskew(self.x_coord(q), self.y_coord(q), octant);
+                self.print_two(self.cur_x, self.cur_y);
+                self.print(557);
+                self.print_int(self.left_type(q) - 1);
+                p = q;
+            };
+            if q == self.cur_spec {
+                break 'l30;
+            }
+            p = q;
+            octant = self.left_x(p);
+            self.print_nl(546);
+        };
+        self.print_nl(547);
+        self.end_diagnostic(true);
+    }
+    /// A much more compact version of a spec is printed to help users identify
+    /// “strange paths.”
+    ///
+    /// §398
+    pub fn print_strange(&mut self, mut s: i32) {
+        let mut p: i32 = 0;
+        let mut f: i32 = 0;
+        let mut q: i32 = 0;
+        let mut t: i32 = 0;
+        if self.interaction == ERROR_STOP_MODE {}
+        self.print_nl(62);
+        p = self.cur_spec;
+        t = 256;
+        loop {
+            p = self.link(p);
+            if self.left_type(p) != ENDPOINT {
+                if self.left_type(p) < t {
+                    f = p;
+                }
+                t = self.left_type(p);
+            }
+            if p == self.cur_spec {
+                break;
+            }
+        };
+        p = self.cur_spec;
+        q = p;
+        loop {
+            p = self.link(p);
+            if self.left_type(p) == ENDPOINT {
+                q = p;
+            }
+            if p == f {
+                break;
+            }
+        };
+        t = 0;
+        loop {
+            if self.left_type(p) != ENDPOINT {
+                if self.left_type(p) != t {
+                    t = self.left_type(p);
+                    self.print_char(32);
+                    self.print_int(t - 1);
+                }
+                if q != MEM_MIN {
+                    if self.left_type(self.link(q)) == ENDPOINT {
+                        self.print(558);
+                        self.print(
+                            self.octant_dir[(self.left_x(q) - 1) as usize] as i32,
+                        );
+                        q = self.link(q);
+                        while self.left_type(self.link(q)) == ENDPOINT {
+                            self.print_char(32);
+                            self.print(
+                                self.octant_dir[(self.left_x(q) - 1) as usize] as i32,
+                            );
+                            q = self.link(q);
+                        }
+                        self.print_char(41);
+                    }
+                    self.print_char(32);
+                    self.print(
+                        self.octant_dir[(self.left_x(q) - 1) as usize] as i32,
+                    );
+                    q = MEM_MIN;
+                }
+            } else if q == MEM_MIN {
+                q = p;
+            }
+            p = self.link(p);
+            if p == f {
+                break;
+            }
+        };
+        self.print_char(32);
+        self.print_int(self.left_type(p) - 1);
+        if q != MEM_MIN {
+            if self.left_type(self.link(q)) == ENDPOINT {
+                self.print(558);
+                self.print(self.octant_dir[(self.left_x(q) - 1) as usize] as i32);
+                q = self.link(q);
+                while self.left_type(self.link(q)) == ENDPOINT {
+                    self.print_char(32);
+                    self.print(
+                        self.octant_dir[(self.left_x(q) - 1) as usize] as i32,
+                    );
+                    q = self.link(q);
+                }
+                self.print_char(41);
+            }
+        }
+        if self.interaction == ERROR_STOP_MODE {}
+        self.print_nl(261);
+        self.print(s);
+    }
+    /// Removes the cubic following `p`.
+    ///
+    /// We may need to get rid of constant “dead” cubics that clutter up
+    /// the data structure and interfere with autorounding.
+    ///
+    /// §405
+    pub fn remove_cubic(&mut self, mut p: i32) {
+        let mut q: i32 = 0;
+        q = self.link(p);
+        self.set_right_type(p, self.right_type(q));
+        self.set_link(p, self.link(q));
+        self.set_x_coord(p, self.x_coord(q));
+        self.set_y_coord(p, self.y_coord(q));
+        self.set_right_x(p, self.right_x(q));
+        self.set_right_y(p, self.right_y(q));
+        self.free_node(q, KNOT_NODE_SIZE);
+    }
+    /// Splits the cubic after `p`.
+    ///
+    /// When a cubic is split at a `fraction` value `t`, we obtain two cubics
+    /// whose Bézier control points are obtained by a generalization of the
+    /// bisection process: The formula
+    /// ‘`z_k^((j+1))=1/2(z_k^((j))+z_(k+1)^((j)))`’ becomes
+    /// ‘`z_k^((j+1))=t[z_k^((j)),z_(k+1)^((j))]`’.
+    ///
+    /// It is convenient to define a `WEB` macro `t_of_the_way` such that
+    /// `t_of_the_way(a)(b)` expands to `a-(a-b)*t`, i.e., to `t[a,b]`.
+    ///
+    /// If `0<=t<=1`, the quantity `t[a,b]` is always between `a` and `b`, even in
+    /// the presence of rounding errors. Our subroutines
+    /// also obey the identity `t[a,b]+t[b,a]=a+b`.
+    ///
+    /// §410
+    pub fn split_cubic(&mut self, mut p: i32, mut t: i32, mut xq: i32, mut yq: i32) {
+        let mut v: i32 = 0;
+        let mut q: i32 = 0;
+        let mut r: i32 = 0;
+        q = self.link(p);
+        r = self.get_node(KNOT_NODE_SIZE);
+        self.set_link(p, r);
+        self.set_link(r, q);
+        self.set_left_type(r, self.left_type(q));
+        self.set_right_type(r, self.right_type(p));
+        v = self.right_x(p)
+            - self.take_fraction(self.right_x(p) - self.left_x(q), t);
+        let t0 = self.x_coord(p)
+            - self.take_fraction(self.x_coord(p) - self.right_x(p), t);
+        self.set_right_x(p, t0);
+        let t1 = self.left_x(q) - self.take_fraction(self.left_x(q) - xq, t);
+        self.set_left_x(q, t1);
+        let t2 = self.right_x(p) - self.take_fraction(self.right_x(p) - v, t);
+        self.set_left_x(r, t2);
+        let t3 = v - self.take_fraction(v - self.left_x(q), t);
+        self.set_right_x(r, t3);
+        let t4 = self.left_x(r)
+            - self.take_fraction(self.left_x(r) - self.right_x(r), t);
+        self.set_x_coord(r, t4);
+        v = self.right_y(p)
+            - self.take_fraction(self.right_y(p) - self.left_y(q), t);
+        let t5 = self.y_coord(p)
+            - self.take_fraction(self.y_coord(p) - self.right_y(p), t);
+        self.set_right_y(p, t5);
+        let t6 = self.left_y(q) - self.take_fraction(self.left_y(q) - yq, t);
+        self.set_left_y(q, t6);
+        let t7 = self.right_y(p) - self.take_fraction(self.right_y(p) - v, t);
+        self.set_left_y(r, t7);
+        let t8 = v - self.take_fraction(v - self.left_y(q), t);
+        self.set_right_y(r, t8);
+        let t9 = self.left_y(r)
+            - self.take_fraction(self.left_y(r) - self.right_y(r), t);
+        self.set_y_coord(r, t9);
+    }
+    /// The subdivision process proceeds by first swapping `x ↔ -x`, if
+    /// necessary, to ensure that `x'≥0`; then swapping `y ↔ -y`, if necessary,
+    /// to ensure that `y'≥0`; and finally swapping `x ↔ y`, if necessary,
+    /// to ensure that `x'≥y'`.
+    ///
+    /// Recall that the octant codes have been defined in such a way that, for
+    /// example, `third_octant=first_octant+negate_x+switch_x_and_y`. The program
+    /// uses the fact that `negate_x<negate_y<switch_x_and_y` to handle “double
+    /// negation”: If `c` is an octant code that possibly involves `negate_x`
+    /// and/or `negate_y`, but not `switch_x_and_y`, then negating `y` changes `c`
+    /// either to `c+negate_y` or `c-negate_y`, depending on whether
+    /// `c<=negate_y` or `c>negate_y`. Octant codes are always greater than zero.
+    ///
+    /// The first step is to subdivide on `x` and `y` only, so that horizontal
+    /// and vertical autorounding can be done before we compare `x'` to `y'`.
+    ///
+    /// §406
+    pub fn quadrant_subdivide(&mut self) {
+        let mut p: i32 = 0;
+        let mut q: i32 = 0;
+        let mut r: i32 = 0;
+        let mut s: i32 = 0;
+        let mut pp: i32 = 0;
+        let mut qq: i32 = 0;
+        let mut first_x: i32 = 0;
+        let mut first_y: i32 = 0;
+        let mut del1: i32 = 0;
+        let mut del2: i32 = 0;
+        let mut del3: i32 = 0;
+        let mut del: i32 = 0;
+        let mut dmax: i32 = 0;
+        let mut t: i32 = 0;
+        let mut dest_x: i32 = 0;
+        let mut dest_y: i32 = 0;
+        let mut constant_x: bool = false;
+        p = self.cur_spec;
+        first_x = self.x_coord(self.cur_spec);
+        first_y = self.y_coord(self.cur_spec);
+        loop {
+            'l22_loop: loop {
+                q = self.link(p);
+                if q == self.cur_spec {
+                    dest_x = first_x;
+                    dest_y = first_y;
+                } else {
+                    dest_x = self.x_coord(q);
+                    dest_y = self.y_coord(q);
+                };
+                del1 = self.right_x(p) - self.x_coord(p);
+                del2 = self.left_x(q) - self.right_x(p);
+                del3 = dest_x - self.left_x(q);
+                if del1 != 0 {
+                    del = del1;
+                } else if del2 != 0 {
+                    del = del2;
+                } else {
+                    del = del3;
+                };
+                if del != 0 {
+                    dmax = (del1).abs();
+                    if (del2).abs() > dmax {
+                        dmax = (del2).abs();
+                    }
+                    if (del3).abs() > dmax {
+                        dmax = (del3).abs();
+                    }
+                    while dmax < 134217728 {
+                        dmax += dmax;
+                        del1 += del1;
+                        del2 += del2;
+                        del3 += del3;
+                    }
+                }
+                if del == 0 {
+                    constant_x = true;
+                } else {
+                    constant_x = false;
+                    if del < 0 {
+                        self.set_x_coord(p, -self.x_coord(p));
+                        self.set_right_x(p, -self.right_x(p));
+                        self.set_left_x(q, -self.left_x(q));
+                        del1 = -del1;
+                        del2 = -del2;
+                        del3 = -del3;
+                        dest_x = -dest_x;
+                        self.set_right_type(p, 2);
+                    }
+                    t = self.crossing_point(del1, del2, del3);
+                    if t < 268435456 {
+                        self.split_cubic(p, t, dest_x, dest_y);
+                        r = self.link(p);
+                        if self.right_type(r) > NEGATE_X {
+                            self.set_right_type(r, FIRST_OCTANT);
+                        } else {
+                            self.set_right_type(r, 2);
+                        };
+                        if self.x_coord(r) < self.x_coord(p) {
+                            self.set_x_coord(r, self.x_coord(p));
+                        }
+                        self.set_left_x(r, self.x_coord(r));
+                        if self.right_x(p) > self.x_coord(r) {
+                            self.set_right_x(p, self.x_coord(r));
+                        }
+                        self.set_x_coord(r, -self.x_coord(r));
+                        self.set_right_x(r, self.x_coord(r));
+                        self.set_left_x(q, -self.left_x(q));
+                        dest_x = -dest_x;
+                        del2 = del2 - self.take_fraction(del2 - del3, t);
+                        if del2 > 0 {
+                            del2 = 0;
+                        }
+                        t = self.crossing_point(0, -del2, -del3);
+                        if t < 268435456 {
+                            self.split_cubic(r, t, dest_x, dest_y);
+                            s = self.link(r);
+                            if self.x_coord(s) < dest_x {
+                                self.set_x_coord(s, dest_x);
+                            }
+                            if self.x_coord(s) < self.x_coord(r) {
+                                self.set_x_coord(s, self.x_coord(r));
+                            }
+                            self.set_right_type(s, self.right_type(p));
+                            self.set_left_x(s, self.x_coord(s));
+                            if self.left_x(q) < dest_x {
+                                self.set_left_x(q, -dest_x);
+                            } else if self.left_x(q) > self.x_coord(s) {
+                                self.set_left_x(q, -self.x_coord(s));
+                            } else {
+                                self.set_left_x(q, -self.left_x(q));
+                            };
+                            self.set_x_coord(s, -self.x_coord(s));
+                            self.set_right_x(s, self.x_coord(s));
+                        } else {
+                            if self.x_coord(r) > dest_x {
+                                self.set_x_coord(r, dest_x);
+                                self.set_left_x(r, -self.x_coord(r));
+                                self.set_right_x(r, self.x_coord(r));
+                            }
+                            if self.left_x(q) > dest_x {
+                                self.set_left_x(q, dest_x);
+                            } else if self.left_x(q) < self.x_coord(r) {
+                                self.set_left_x(q, self.x_coord(r));
+                            }
+                        };
+                    }
+                };
+                pp = p;
+                loop {
+                    qq = self.link(pp);
+                    self.abnegate(
+                        self.x_coord(qq),
+                        self.y_coord(qq),
+                        self.right_type(qq),
+                        self.right_type(pp),
+                    );
+                    dest_x = self.cur_x;
+                    dest_y = self.cur_y;
+                    del1 = self.right_y(pp) - self.y_coord(pp);
+                    del2 = self.left_y(qq) - self.right_y(pp);
+                    del3 = dest_y - self.left_y(qq);
+                    if del1 != 0 {
+                        del = del1;
+                    } else if del2 != 0 {
+                        del = del2;
+                    } else {
+                        del = del3;
+                    };
+                    if del != 0 {
+                        dmax = (del1).abs();
+                        if (del2).abs() > dmax {
+                            dmax = (del2).abs();
+                        }
+                        if (del3).abs() > dmax {
+                            dmax = (del3).abs();
+                        }
+                        while dmax < 134217728 {
+                            dmax += dmax;
+                            del1 += del1;
+                            del2 += del2;
+                            del3 += del3;
+                        }
+                    }
+                    if del != 0 {
+                        if del < 0 {
+                            self.set_y_coord(pp, -self.y_coord(pp));
+                            self.set_right_y(pp, -self.right_y(pp));
+                            self.set_left_y(qq, -self.left_y(qq));
+                            del1 = -del1;
+                            del2 = -del2;
+                            del3 = -del3;
+                            dest_y = -dest_y;
+                            self.set_right_type(pp, self.right_type(pp) + NEGATE_Y);
+                        }
+                        t = self.crossing_point(del1, del2, del3);
+                        if t < 268435456 {
+                            self.split_cubic(pp, t, dest_x, dest_y);
+                            r = self.link(pp);
+                            if self.right_type(r) > NEGATE_Y {
+                                self.set_right_type(r, self.right_type(r) - NEGATE_Y);
+                            } else {
+                                self.set_right_type(r, self.right_type(r) + NEGATE_Y);
+                            };
+                            if self.y_coord(r) < self.y_coord(pp) {
+                                self.set_y_coord(r, self.y_coord(pp));
+                            }
+                            self.set_left_y(r, self.y_coord(r));
+                            if self.right_y(pp) > self.y_coord(r) {
+                                self.set_right_y(pp, self.y_coord(r));
+                            }
+                            self.set_y_coord(r, -self.y_coord(r));
+                            self.set_right_y(r, self.y_coord(r));
+                            self.set_left_y(qq, -self.left_y(qq));
+                            dest_y = -dest_y;
+                            if self.x_coord(r) < self.x_coord(pp) {
+                                self.set_x_coord(r, self.x_coord(pp));
+                            } else if self.x_coord(r) > dest_x {
+                                self.set_x_coord(r, dest_x);
+                            }
+                            if self.left_x(r) > self.x_coord(r) {
+                                self.set_left_x(r, self.x_coord(r));
+                                if self.right_x(pp) > self.x_coord(r) {
+                                    self.set_right_x(pp, self.x_coord(r));
+                                }
+                            }
+                            if self.right_x(r) < self.x_coord(r) {
+                                self.set_right_x(r, self.x_coord(r));
+                                if self.left_x(qq) < self.x_coord(r) {
+                                    self.set_left_x(qq, self.x_coord(r));
+                                }
+                            }
+                            del2 = del2 - self.take_fraction(del2 - del3, t);
+                            if del2 > 0 {
+                                del2 = 0;
+                            }
+                            t = self.crossing_point(0, -del2, -del3);
+                            if t < 268435456 {
+                                self.split_cubic(r, t, dest_x, dest_y);
+                                s = self.link(r);
+                                if self.y_coord(s) < dest_y {
+                                    self.set_y_coord(s, dest_y);
+                                }
+                                if self.y_coord(s) < self.y_coord(r) {
+                                    self.set_y_coord(s, self.y_coord(r));
+                                }
+                                self.set_right_type(s, self.right_type(pp));
+                                self.set_left_y(s, self.y_coord(s));
+                                if self.left_y(qq) < dest_y {
+                                    self.set_left_y(qq, -dest_y);
+                                } else if self.left_y(qq) > self.y_coord(s) {
+                                    self.set_left_y(qq, -self.y_coord(s));
+                                } else {
+                                    self.set_left_y(qq, -self.left_y(qq));
+                                };
+                                self.set_y_coord(s, -self.y_coord(s));
+                                self.set_right_y(s, self.y_coord(s));
+                                if self.x_coord(s) < self.x_coord(r) {
+                                    self.set_x_coord(s, self.x_coord(r));
+                                } else if self.x_coord(s) > dest_x {
+                                    self.set_x_coord(s, dest_x);
+                                }
+                                if self.left_x(s) > self.x_coord(s) {
+                                    self.set_left_x(s, self.x_coord(s));
+                                    if self.right_x(r) > self.x_coord(s) {
+                                        self.set_right_x(r, self.x_coord(s));
+                                    }
+                                }
+                                if self.right_x(s) < self.x_coord(s) {
+                                    self.set_right_x(s, self.x_coord(s));
+                                    if self.left_x(qq) < self.x_coord(s) {
+                                        self.set_left_x(qq, self.x_coord(s));
+                                    }
+                                }
+                            } else {
+                                if self.y_coord(r) > dest_y {
+                                    self.set_y_coord(r, dest_y);
+                                    self.set_left_y(r, -self.y_coord(r));
+                                    self.set_right_y(r, self.y_coord(r));
+                                }
+                                if self.left_y(qq) > dest_y {
+                                    self.set_left_y(qq, dest_y);
+                                } else if self.left_y(qq) < self.y_coord(r) {
+                                    self.set_left_y(qq, self.y_coord(r));
+                                }
+                            };
+                        }
+                    } else if constant_x {
+                        if q != p {
+                            self.remove_cubic(p);
+                            if self.cur_spec != q {
+                                continue 'l22_loop;
+                            } else {
+                                self.cur_spec = p;
+                                return;
+                            };
+                        }
+                    } else if !odd(self.right_type(pp)) {
+                        self.set_y_coord(pp, -self.y_coord(pp));
+                        self.set_right_y(pp, -self.right_y(pp));
+                        self.set_left_y(qq, -self.left_y(qq));
+                        del1 = -del1;
+                        del2 = -del2;
+                        del3 = -del3;
+                        dest_y = -dest_y;
+                        self.set_right_type(pp, self.right_type(pp) + NEGATE_Y);
+                    }
+                    pp = qq;
+                    if pp == q {
+                        break;
+                    }
+                };
+                if constant_x {
+                    pp = p;
+                    loop {
+                        qq = self.link(pp);
+                        if self.right_type(pp) > NEGATE_Y {
+                            self.set_right_type(pp, self.right_type(pp) + NEGATE_X);
+                            self.set_x_coord(pp, -self.x_coord(pp));
+                            self.set_right_x(pp, -self.right_x(pp));
+                            self.set_left_x(qq, -self.left_x(qq));
+                        }
+                        pp = qq;
+                        if pp == q {
+                            break;
+                        }
+                    };
+                }
+                p = q;
+                break 'l22_loop;
+            };
+            if p == self.cur_spec {
+                break;
+            }
+        };
+    }
+    /// Finally, the process of subdividing to make `x'≥y'` is like the other
+    /// two subdivisions, with a few new twists. We skew the coordinates at this time.
+    ///
+    /// §419
+    pub fn octant_subdivide(&mut self) {
+        let mut p: i32 = 0;
+        let mut q: i32 = 0;
+        let mut r: i32 = 0;
+        let mut s: i32 = 0;
+        let mut del1: i32 = 0;
+        let mut del2: i32 = 0;
+        let mut del3: i32 = 0;
+        let mut del: i32 = 0;
+        let mut dmax: i32 = 0;
+        let mut t: i32 = 0;
+        let mut dest_x: i32 = 0;
+        let mut dest_y: i32 = 0;
+        p = self.cur_spec;
+        loop {
+            q = self.link(p);
+            self.set_x_coord(p, self.x_coord(p) - self.y_coord(p));
+            self.set_right_x(p, self.right_x(p) - self.right_y(p));
+            self.set_left_x(q, self.left_x(q) - self.left_y(q));
+            if q == self.cur_spec {
+                self.unskew(self.x_coord(q), self.y_coord(q), self.right_type(q));
+                self.skew(self.cur_x, self.cur_y, self.right_type(p));
+                dest_x = self.cur_x;
+                dest_y = self.cur_y;
+            } else {
+                self.abnegate(
+                    self.x_coord(q),
+                    self.y_coord(q),
+                    self.right_type(q),
+                    self.right_type(p),
+                );
+                dest_x = self.cur_x - self.cur_y;
+                dest_y = self.cur_y;
+            };
+            del1 = self.right_x(p) - self.x_coord(p);
+            del2 = self.left_x(q) - self.right_x(p);
+            del3 = dest_x - self.left_x(q);
+            if del1 != 0 {
+                del = del1;
+            } else if del2 != 0 {
+                del = del2;
+            } else {
+                del = del3;
+            };
+            if del != 0 {
+                dmax = (del1).abs();
+                if (del2).abs() > dmax {
+                    dmax = (del2).abs();
+                }
+                if (del3).abs() > dmax {
+                    dmax = (del3).abs();
+                }
+                while dmax < 134217728 {
+                    dmax += dmax;
+                    del1 += del1;
+                    del2 += del2;
+                    del3 += del3;
+                }
+            }
+            if del != 0 {
+                if del < 0 {
+                    self.set_y_coord(p, self.x_coord(p) + self.y_coord(p));
+                    self.set_x_coord(p, -self.x_coord(p));
+                    self.set_right_y(p, self.right_x(p) + self.right_y(p));
+                    self.set_right_x(p, -self.right_x(p));
+                    self.set_left_y(q, self.left_x(q) + self.left_y(q));
+                    self.set_left_x(q, -self.left_x(q));
+                    del1 = -del1;
+                    del2 = -del2;
+                    del3 = -del3;
+                    dest_y = dest_x + dest_y;
+                    dest_x = -dest_x;
+                    self.set_right_type(p, self.right_type(p) + SWITCH_X_AND_Y);
+                }
+                t = self.crossing_point(del1, del2, del3);
+                if t < 268435456 {
+                    self.split_cubic(p, t, dest_x, dest_y);
+                    r = self.link(p);
+                    if self.right_type(r) > SWITCH_X_AND_Y {
+                        self.set_right_type(r, self.right_type(r) - SWITCH_X_AND_Y);
+                    } else {
+                        self.set_right_type(r, self.right_type(r) + SWITCH_X_AND_Y);
+                    };
+                    if self.y_coord(r) < self.y_coord(p) {
+                        self.set_y_coord(r, self.y_coord(p));
+                    } else if self.y_coord(r) > dest_y {
+                        self.set_y_coord(r, dest_y);
+                    }
+                    if self.x_coord(p) + self.y_coord(r) > dest_x + dest_y {
+                        self.set_y_coord(r, dest_x + dest_y - self.x_coord(p));
+                    }
+                    if self.left_y(r) > self.y_coord(r) {
+                        self.set_left_y(r, self.y_coord(r));
+                        if self.right_y(p) > self.y_coord(r) {
+                            self.set_right_y(p, self.y_coord(r));
+                        }
+                    }
+                    if self.right_y(r) < self.y_coord(r) {
+                        self.set_right_y(r, self.y_coord(r));
+                        if self.left_y(q) < self.y_coord(r) {
+                            self.set_left_y(q, self.y_coord(r));
+                        }
+                    }
+                    if self.x_coord(r) < self.x_coord(p) {
+                        self.set_x_coord(r, self.x_coord(p));
+                    } else if self.x_coord(r) + self.y_coord(r) > dest_x + dest_y {
+                        self.set_x_coord(r, dest_x + dest_y - self.y_coord(r));
+                    }
+                    self.set_left_x(r, self.x_coord(r));
+                    if self.right_x(p) > self.x_coord(r) {
+                        self.set_right_x(p, self.x_coord(r));
+                    }
+                    self.set_y_coord(r, self.y_coord(r) + self.x_coord(r));
+                    self.set_right_y(r, self.right_y(r) + self.x_coord(r));
+                    self.set_x_coord(r, -self.x_coord(r));
+                    self.set_right_x(r, self.x_coord(r));
+                    self.set_left_y(q, self.left_y(q) + self.left_x(q));
+                    self.set_left_x(q, -self.left_x(q));
+                    dest_y += dest_x;
+                    dest_x = -dest_x;
+                    if self.right_y(r) < self.y_coord(r) {
+                        self.set_right_y(r, self.y_coord(r));
+                        if self.left_y(q) < self.y_coord(r) {
+                            self.set_left_y(q, self.y_coord(r));
+                        }
+                    }
+                    del2 = del2 - self.take_fraction(del2 - del3, t);
+                    if del2 > 0 {
+                        del2 = 0;
+                    }
+                    t = self.crossing_point(0, -del2, -del3);
+                    if t < 268435456 {
+                        self.split_cubic(r, t, dest_x, dest_y);
+                        s = self.link(r);
+                        if self.y_coord(s) < self.y_coord(r) {
+                            self.set_y_coord(s, self.y_coord(r));
+                        } else if self.y_coord(s) > dest_y {
+                            self.set_y_coord(s, dest_y);
+                        }
+                        if self.x_coord(r) + self.y_coord(s) > dest_x + dest_y {
+                            self.set_y_coord(s, dest_x + dest_y - self.x_coord(r));
+                        }
+                        if self.left_y(s) > self.y_coord(s) {
+                            self.set_left_y(s, self.y_coord(s));
+                            if self.right_y(r) > self.y_coord(s) {
+                                self.set_right_y(r, self.y_coord(s));
+                            }
+                        }
+                        if self.right_y(s) < self.y_coord(s) {
+                            self.set_right_y(s, self.y_coord(s));
+                            if self.left_y(q) < self.y_coord(s) {
+                                self.set_left_y(q, self.y_coord(s));
+                            }
+                        }
+                        if self.x_coord(s) + self.y_coord(s) > dest_x + dest_y {
+                            self.set_x_coord(s, dest_x + dest_y - self.y_coord(s));
+                        } else {
+                            if self.x_coord(s) < dest_x {
+                                self.set_x_coord(s, dest_x);
+                            }
+                            if self.x_coord(s) < self.x_coord(r) {
+                                self.set_x_coord(s, self.x_coord(r));
+                            }
+                        };
+                        self.set_right_type(s, self.right_type(p));
+                        self.set_left_x(s, self.x_coord(s));
+                        if self.left_x(q) < dest_x {
+                            self.set_left_y(q, self.left_y(q) + dest_x);
+                            self.set_left_x(q, -dest_x);
+                        } else if self.left_x(q) > self.x_coord(s) {
+                            self.set_left_y(q, self.left_y(q) + self.x_coord(s));
+                            self.set_left_x(q, -self.x_coord(s));
+                        } else {
+                            self.set_left_y(q, self.left_y(q) + self.left_x(q));
+                            self.set_left_x(q, -self.left_x(q));
+                        };
+                        self.set_y_coord(s, self.y_coord(s) + self.x_coord(s));
+                        self.set_right_y(s, self.right_y(s) + self.x_coord(s));
+                        self.set_x_coord(s, -self.x_coord(s));
+                        self.set_right_x(s, self.x_coord(s));
+                        if self.right_y(s) < self.y_coord(s) {
+                            self.set_right_y(s, self.y_coord(s));
+                            if self.left_y(q) < self.y_coord(s) {
+                                self.set_left_y(q, self.y_coord(s));
+                            }
+                        }
+                    } else {
+                        if self.x_coord(r) > dest_x {
+                            self.set_x_coord(r, dest_x);
+                            self.set_left_x(r, -self.x_coord(r));
+                            self.set_right_x(r, self.x_coord(r));
+                        }
+                        if self.left_x(q) > dest_x {
+                            self.set_left_x(q, dest_x);
+                        } else if self.left_x(q) < self.x_coord(r) {
+                            self.set_left_x(q, self.x_coord(r));
+                        }
+                    };
+                }
+            }
+            p = q;
+            if p == self.cur_spec {
+                break;
+            }
+        };
+    }
+    /// It’s time now to consider “autorounding,” which tries to make horizontal,
+    /// vertical, and diagonal tangents occur at places that will produce appropriate
+    /// images after the curve is digitized.
+    ///
+    /// The first job is to fix things so that `x(t)` plus the horizontal pen offset
+    /// is an integer multiple of the
+    /// current “granularity” when the derivative `x'(t)` crosses through zero.
+    /// The given cyclic path contains regions where `x'(t)≥0` and regions
+    /// where `x'(t)≤0`. The `quadrant_subdivide` routine is called into action
+    /// before any of the path coordinates have been skewed, but some of them
+    /// may have been negated. In regions where `x'(t)≥0` we have `right_type= first_octant` or `right_type=eighth_octant`; in regions where `x'(t)≤0`,
+    /// we have `right_type=fifth_octant` or `right_type=fourth_octant`.
+    ///
+    /// Within any such region the transformed `x` values increase monotonically
+    /// from, say, `x_0` to `x_1`. We want to modify things by applying a linear
+    /// transformation to all `x` coordinates in the region, after which
+    /// the `x` values will increase monotonically from round`(x_0)` to round`(x_1)`.
+    ///
+    /// This rounding scheme sounds quite simple, and it usually is. But several
+    /// complications can arise that might make the task more difficult. In the
+    /// first place, autorounding is inappropriate at cusps where `x'` jumps
+    /// discontinuously past zero without ever being zero. In the second place,
+    /// the current pen might be unsymmetric in such a way that `x` coordinates
+    /// should round differently in different parts of the curve.
+    /// These considerations imply that round`(x_0)` might be greater
+    /// than round`(x_1)`, even though `x_0≤x_1`; in such cases we do not want
+    /// to carry out the linear transformation. Furthermore, it’s possible to have
+    /// round`(x_1)-round (x_0)` positive but much greater than `x_1-x_0`;
+    /// then the transformation might distort the curve drastically, and again we
+    /// want to avoid it. Finally, the rounded points must be consistent between
+    /// adjacent regions, hence we can’t transform one region without knowing
+    /// about its neighbors.
+    ///
+    /// To handle all these complications, we must first look at the whole
+    /// cycle and choose rounded `x` values that are “safe.” The following
+    /// procedure does this: Given `m` values `(b_0,b_1,…,b_(m-1))` before
+    /// rounding and `m` corresponding values `(a_0,a_1,…,a_(m-1))` that would
+    /// be desirable after rounding, the `make_safe` routine sets `a`’s to `b`’s
+    /// if necessary so that `0≤(a_(k+1)-a_k)/(b_(k+1)-b_k)≤2` afterwards. It is
+    /// symmetric under cyclic permutation, reversal, and/or negation of the inputs.
+    /// (Instead of `a`, `b`, and `m`, the program uses the names `after`,
+    /// `before`, and `cur_rounding_ptr`.)
+    ///
+    /// §426
+    pub fn make_safe(&mut self) {
+        let mut k: i32 = 0;
+        let mut all_safe: bool = false;
+        let mut next_a: i32 = 0;
+        let mut delta_a: i32 = 0;
+        let mut delta_b: i32 = 0;
+        self.before[self.cur_rounding_ptr as usize] = self.before[0];
+        self.node_to_round[self.cur_rounding_ptr as usize] = self.node_to_round[0]
+            as i32 as u16;
+        loop {
+            self.after[self.cur_rounding_ptr as usize] = self.after[0];
+            all_safe = true;
+            next_a = self.after[0];
+            for i0 in 0..=self.cur_rounding_ptr - 1 {
+                k = i0;
+                delta_b = self.before[(k + 1) as usize] - self.before[k as usize];
+                if delta_b >= 0 {
+                    delta_a = self.after[(k + 1) as usize] - next_a;
+                } else {
+                    delta_a = next_a - self.after[(k + 1) as usize];
+                };
+                next_a = self.after[(k + 1) as usize];
+                if delta_a < 0 || delta_a > (delta_b + delta_b).abs() {
+                    all_safe = false;
+                    self.after[k as usize] = self.before[k as usize];
+                    if k == self.cur_rounding_ptr - 1 {
+                        self.after[0] = self.before[0];
+                    } else {
+                        self.after[(k + 1) as usize] = self.before[(k + 1) as usize];
+                    };
+                }
+            }
+            if all_safe {
+                break;
+            }
+        };
+    }
+    /// New entries go into the tables via the `before_and_after` routine:
+    ///
+    /// §429
+    pub fn before_and_after(&mut self, mut b: i32, mut a: i32, mut p: i32) {
+        if self.cur_rounding_ptr == self.max_rounding_ptr {
+            if self.max_rounding_ptr < MAX_WIGGLE {
+                self.max_rounding_ptr += 1;
+            } else {
+                self.overflow(568, MAX_WIGGLE);
+            };
+        }
+        self.after[self.cur_rounding_ptr as usize] = a;
+        self.before[self.cur_rounding_ptr as usize] = b;
+        self.node_to_round[self.cur_rounding_ptr as usize] = p as u16;
+        self.cur_rounding_ptr += 1;
+    }
+    /// The `good_val` function computes a number `a` that’s as close as
+    /// possible to `b`, with the property that `a+o` is a multiple of
+    /// `cur_gran`.
+    ///
+    /// If we assume that `cur_gran` is even (since it will in fact be a multiple
+    /// of `unity` in all reasonable applications), we have the identity
+    /// `good_val(-b-1,-o)=-good_val(b,o)`.
+    ///
+    /// §431
+    pub fn good_val(&mut self, mut b: i32, mut o: i32) -> i32 {
+        let mut ret: i32 = 0;
+        let mut a: i32 = 0;
+        a = b + o;
+        if a >= 0 {
+            a = a - a % self.cur_gran - o;
+        } else {
+            a = a + -(a + 1) % self.cur_gran - self.cur_gran + 1 - o;
+        };
+        if b - a < a + self.cur_gran - b {
+            ret = a;
+        } else {
+            ret = a + self.cur_gran;
+        };
+        ret
+    }
+    /// When we’re rounding a doublepath, we might need to compromise between
+    /// two opposing tendencies, if the pen thickness is not a multiple of the
+    /// granularity. The following “compromise” adjustment, suggested by
+    /// John Hobby, finds the best way out of the dilemma. (Only the value
+    /// modulo `cur_gran` is relevant in our applications, so the result turns
+    /// out to be essentially symmetric in `u` and `v`.)
+    ///
+    /// §432
+    pub fn compromise(&mut self, mut u: i32, mut v: i32) -> i32 {
+        let mut ret: i32 = 0;
+        ret = self.good_val(u + u, -u - v) / 2;
+        ret
+    }
+    /// Here, then, is the procedure that rounds `x` coordinates as described;
+    /// it does the same for `y` coordinates too, independently.
+    ///
+    /// §433
+    pub fn xy_round(&mut self) {
+        let mut p: i32 = 0;
+        let mut q: i32 = 0;
+        let mut b: i32 = 0;
+        let mut a: i32 = 0;
+        let mut pen_edge: i32 = 0;
+        let mut alpha: i32 = 0;
+        self.cur_gran = (self.internal[36]).abs();
+        if self.cur_gran == 0 {
+            self.cur_gran = 65536;
+        }
+        p = self.cur_spec;
+        self.cur_rounding_ptr = 0;
+        loop {
+            q = self.link(p);
+            if odd(self.right_type(p)) != odd(self.right_type(q)) {
+                if odd(self.right_type(q)) {
+                    b = self.x_coord(q);
+                } else {
+                    b = -self.x_coord(q);
+                };
+                if (self.x_coord(q) - self.right_x(q)).abs() < 655
+                    || (self.x_coord(q) + self.left_x(q)).abs() < 655
+                {
+                    if self.cur_pen == 3 {
+                        pen_edge = 0;
+                    } else if self.cur_path_type == DOUBLE_PATH_CODE {
+                        pen_edge = self
+                            .compromise(
+                                self.east_edge(self.cur_pen),
+                                self.west_edge(self.cur_pen),
+                            );
+                    } else if odd(self.right_type(q)) {
+                        pen_edge = self.west_edge(self.cur_pen);
+                    } else {
+                        pen_edge = self.east_edge(self.cur_pen);
+                    };
+                    a = self.good_val(b, pen_edge);
+                } else {
+                    a = b;
+                };
+                if (a).abs() > self.max_allowed {
+                    if a > 0 {
+                        a = self.max_allowed;
+                    } else {
+                        a = -self.max_allowed;
+                    };
+                }
+                self.before_and_after(b, a, q);
+            }
+            p = q;
+            if p == self.cur_spec {
+                break;
+            }
+        };
+        if self.cur_rounding_ptr > 0 {
+            self.make_safe();
+            loop {
+                self.cur_rounding_ptr -= 1;
+                if self.after[self.cur_rounding_ptr as usize]
+                    != self.before[self.cur_rounding_ptr as usize]
+                    || self.after[(self.cur_rounding_ptr + 1) as usize]
+                        != self.before[(self.cur_rounding_ptr + 1) as usize]
+                {
+                    p = self.node_to_round[self.cur_rounding_ptr as usize] as i32;
+                    if odd(self.right_type(p)) {
+                        b = self.before[self.cur_rounding_ptr as usize];
+                        a = self.after[self.cur_rounding_ptr as usize];
+                    } else {
+                        b = -self.before[self.cur_rounding_ptr as usize];
+                        a = -self.after[self.cur_rounding_ptr as usize];
+                    };
+                    if self.before[self.cur_rounding_ptr as usize]
+                        == self.before[(self.cur_rounding_ptr + 1) as usize]
+                    {
+                        alpha = 268435456;
+                    } else {
+                        alpha = self
+                            .make_fraction(
+                                self.after[(self.cur_rounding_ptr + 1) as usize]
+                                    - self.after[self.cur_rounding_ptr as usize],
+                                self.before[(self.cur_rounding_ptr + 1) as usize]
+                                    - self.before[self.cur_rounding_ptr as usize],
+                            );
+                    };
+                    loop {
+                        let t0 = self.take_fraction(alpha, self.x_coord(p) - b) + a;
+                        self.set_x_coord(p, t0);
+                        let t1 = self.take_fraction(alpha, self.right_x(p) - b) + a;
+                        self.set_right_x(p, t1);
+                        p = self.link(p);
+                        let t2 = self.take_fraction(alpha, self.left_x(p) - b) + a;
+                        self.set_left_x(p, t2);
+                        if p
+                            == self.node_to_round[(self.cur_rounding_ptr + 1) as usize]
+                                as i32
+                        {
+                            break;
+                        }
+                    };
+                }
+                if self.cur_rounding_ptr == 0 {
+                    break;
+                }
+            };
+        }
+        p = self.cur_spec;
+        self.cur_rounding_ptr = 0;
+        loop {
+            q = self.link(p);
+            if (self.right_type(p) > NEGATE_Y) != (self.right_type(q) > NEGATE_Y) {
+                if self.right_type(q) <= NEGATE_Y {
+                    b = self.y_coord(q);
+                } else {
+                    b = -self.y_coord(q);
+                };
+                if (self.y_coord(q) - self.right_y(q)).abs() < 655
+                    || (self.y_coord(q) + self.left_y(q)).abs() < 655
+                {
+                    if self.cur_pen == 3 {
+                        pen_edge = 0;
+                    } else if self.cur_path_type == DOUBLE_PATH_CODE {
+                        pen_edge = self
+                            .compromise(
+                                self.north_edge(self.cur_pen),
+                                self.south_edge(self.cur_pen),
+                            );
+                    } else if self.right_type(q) <= NEGATE_Y {
+                        pen_edge = self.south_edge(self.cur_pen);
+                    } else {
+                        pen_edge = self.north_edge(self.cur_pen);
+                    };
+                    a = self.good_val(b, pen_edge);
+                } else {
+                    a = b;
+                };
+                if (a).abs() > self.max_allowed {
+                    if a > 0 {
+                        a = self.max_allowed;
+                    } else {
+                        a = -self.max_allowed;
+                    };
+                }
+                self.before_and_after(b, a, q);
+            }
+            p = q;
+            if p == self.cur_spec {
+                break;
+            }
+        };
+        if self.cur_rounding_ptr > 0 {
+            self.make_safe();
+            loop {
+                self.cur_rounding_ptr -= 1;
+                if self.after[self.cur_rounding_ptr as usize]
+                    != self.before[self.cur_rounding_ptr as usize]
+                    || self.after[(self.cur_rounding_ptr + 1) as usize]
+                        != self.before[(self.cur_rounding_ptr + 1) as usize]
+                {
+                    p = self.node_to_round[self.cur_rounding_ptr as usize] as i32;
+                    if self.right_type(p) <= NEGATE_Y {
+                        b = self.before[self.cur_rounding_ptr as usize];
+                        a = self.after[self.cur_rounding_ptr as usize];
+                    } else {
+                        b = -self.before[self.cur_rounding_ptr as usize];
+                        a = -self.after[self.cur_rounding_ptr as usize];
+                    };
+                    if self.before[self.cur_rounding_ptr as usize]
+                        == self.before[(self.cur_rounding_ptr + 1) as usize]
+                    {
+                        alpha = 268435456;
+                    } else {
+                        alpha = self
+                            .make_fraction(
+                                self.after[(self.cur_rounding_ptr + 1) as usize]
+                                    - self.after[self.cur_rounding_ptr as usize],
+                                self.before[(self.cur_rounding_ptr + 1) as usize]
+                                    - self.before[self.cur_rounding_ptr as usize],
+                            );
+                    };
+                    loop {
+                        let t3 = self.take_fraction(alpha, self.y_coord(p) - b) + a;
+                        self.set_y_coord(p, t3);
+                        let t4 = self.take_fraction(alpha, self.right_y(p) - b) + a;
+                        self.set_right_y(p, t4);
+                        p = self.link(p);
+                        let t5 = self.take_fraction(alpha, self.left_y(p) - b) + a;
+                        self.set_left_y(p, t5);
+                        if p
+                            == self.node_to_round[(self.cur_rounding_ptr + 1) as usize]
+                                as i32
+                        {
+                            break;
+                        }
+                    };
+                }
+                if self.cur_rounding_ptr == 0 {
+                    break;
+                }
+            };
+        }
+    }
+    /// Rounding at diagonal tangents takes place after the subdivision into
+    /// octants is complete, hence after the coordinates have been skewed.
+    /// The details are somewhat tricky, because we want to round to points
+    /// whose skewed coordinates are halfway between integer multiples of
+    /// the granularity. Furthermore, both coordinates change when they are
+    /// rounded; this means we need a generalization of the `make_safe` routine,
+    /// ensuring safety in both `x` and `y`.
+    ///
+    /// In spite of these extra complications, we can take comfort in the fact
+    /// that the basic structure of the routine is the same as before.
+    ///
+    /// §440
+    pub fn diag_round(&mut self) {
+        let mut p: i32 = 0;
+        let mut q: i32 = 0;
+        let mut pp: i32 = 0;
+        let mut b: i32 = 0;
+        let mut a: i32 = 0;
+        let mut bb: i32 = 0;
+        let mut aa: i32 = 0;
+        let mut d: i32 = 0;
+        let mut c: i32 = 0;
+        let mut dd: i32 = 0;
+        let mut cc: i32 = 0;
+        let mut pen_edge: i32 = 0;
+        let mut alpha: i32 = 0;
+        let mut beta: i32 = 0;
+        let mut next_a: i32 = 0;
+        let mut all_safe: bool = false;
+        let mut k: i32 = 0;
+        let mut first_x: i32 = 0;
+        let mut first_y: i32 = 0;
+        p = self.cur_spec;
+        self.cur_rounding_ptr = 0;
+        loop {
+            q = self.link(p);
+            if self.right_type(p) != self.right_type(q) {
+                if self.right_type(q) > SWITCH_X_AND_Y {
+                    b = -self.x_coord(q);
+                } else {
+                    b = self.x_coord(q);
+                };
+                if (self.right_type(q) - self.right_type(p)).abs() == SWITCH_X_AND_Y
+                {
+                    if (self.x_coord(q) - self.right_x(q)).abs() < 655
+                        || (self.x_coord(q) + self.left_x(q)).abs() < 655
+                    {
+                        if self.cur_pen == 3 {
+                            pen_edge = 0;
+                        } else if self.cur_path_type == DOUBLE_PATH_CODE {
+                            match self.right_type(q) {
+                                FIRST_OCTANT | SECOND_OCTANT => {
+                                    pen_edge = self
+                                        .compromise(
+                                            self.diag_offset(FIRST_OCTANT),
+                                            -self.diag_offset(FIFTH_OCTANT),
+                                        );
+                                }
+                                FIFTH_OCTANT | SIXTH_OCTANT => {
+                                    pen_edge = -self
+                                        .compromise(
+                                            self.diag_offset(FIRST_OCTANT),
+                                            -self.diag_offset(FIFTH_OCTANT),
+                                        );
+                                }
+                                THIRD_OCTANT | FOURTH_OCTANT => {
+                                    pen_edge = self
+                                        .compromise(
+                                            self.diag_offset(FOURTH_OCTANT),
+                                            -self.diag_offset(EIGHTH_OCTANT),
+                                        );
+                                }
+                                SEVENTH_OCTANT | EIGHTH_OCTANT => {
+                                    pen_edge = -self
+                                        .compromise(
+                                            self.diag_offset(FOURTH_OCTANT),
+                                            -self.diag_offset(EIGHTH_OCTANT),
+                                        );
+                                }
+                                _ => {}
+                            };
+                        } else if self.right_type(q) <= SWITCH_X_AND_Y {
+                            pen_edge = self.diag_offset(self.right_type(q));
+                        } else {
+                            pen_edge = -self.diag_offset(self.right_type(q));
+                        };
+                        if odd(self.right_type(q)) {
+                            a = self.good_val(b, pen_edge + self.cur_gran / 2);
+                        } else {
+                            a = self.good_val(b - 1, pen_edge + self.cur_gran / 2);
+                        };
+                    } else {
+                        a = b;
+                    };
+                } else {
+                    a = b;
+                };
+                self.before_and_after(b, a, q);
+            }
+            p = q;
+            if p == self.cur_spec {
+                break;
+            }
+        };
+        if self.cur_rounding_ptr > 0 {
+            p = self.node_to_round[0] as i32;
+            first_x = self.x_coord(p);
+            first_y = self.y_coord(p);
+            self.before[self.cur_rounding_ptr as usize] = self.before[0];
+            self.node_to_round[self.cur_rounding_ptr as usize] = self
+                .node_to_round[0] as i32 as u16;
+            loop {
+                self.after[self.cur_rounding_ptr as usize] = self.after[0];
+                all_safe = true;
+                next_a = self.after[0];
+                for i0 in 0..=self.cur_rounding_ptr - 1 {
+                    k = i0;
+                    a = next_a;
+                    b = self.before[k as usize];
+                    next_a = self.after[(k + 1) as usize];
+                    aa = next_a;
+                    bb = self.before[(k + 1) as usize];
+                    if a != b || aa != bb {
+                        p = self.node_to_round[k as usize] as i32;
+                        pp = self.node_to_round[(k + 1) as usize] as i32;
+                        if aa == bb {
+                            if pp == self.node_to_round[0] as i32 {
+                                self.unskew(first_x, first_y, self.right_type(pp));
+                            } else {
+                                self.unskew(
+                                    self.x_coord(pp),
+                                    self.y_coord(pp),
+                                    self.right_type(pp),
+                                );
+                            };
+                            self.skew(self.cur_x, self.cur_y, self.right_type(p));
+                            bb = self.cur_x;
+                            aa = bb;
+                            dd = self.cur_y;
+                            cc = dd;
+                            if self.right_type(p) > SWITCH_X_AND_Y {
+                                b = -b;
+                                a = -a;
+                            }
+                        } else {
+                            if self.right_type(p) > SWITCH_X_AND_Y {
+                                bb = -bb;
+                                aa = -aa;
+                                b = -b;
+                                a = -a;
+                            }
+                            if pp == self.node_to_round[0] as i32 {
+                                dd = first_y - bb;
+                            } else {
+                                dd = self.y_coord(pp) - bb;
+                            };
+                            if odd(aa - bb) {
+                                if self.right_type(p) > SWITCH_X_AND_Y {
+                                    cc = dd - (aa - bb + 1) / 2;
+                                } else {
+                                    cc = dd - (aa - bb - 1) / 2;
+                                };
+                            } else {
+                                cc = dd - (aa - bb) / 2;
+                            };
+                        };
+                        d = self.y_coord(p);
+                        if odd(a - b) {
+                            if self.right_type(p) > SWITCH_X_AND_Y {
+                                c = d - (a - b - 1) / 2;
+                            } else {
+                                c = d - (a - b + 1) / 2;
+                            };
+                        } else {
+                            c = d - (a - b) / 2;
+                        };
+                        if aa < a || cc < c || aa - a > 2 * (bb - b)
+                            || cc - c > 2 * (dd - d)
+                        {
+                            all_safe = false;
+                            self.after[k as usize] = self.before[k as usize];
+                            if k == self.cur_rounding_ptr - 1 {
+                                self.after[0] = self.before[0];
+                            } else {
+                                self.after[(k + 1) as usize] = self
+                                    .before[(k + 1) as usize];
+                            };
+                        }
+                    }
+                }
+                if all_safe {
+                    break;
+                }
+            };
+            for i1 in 0..=self.cur_rounding_ptr - 1 {
+                k = i1;
+                a = self.after[k as usize];
+                b = self.before[k as usize];
+                aa = self.after[(k + 1) as usize];
+                bb = self.before[(k + 1) as usize];
+                if a != b || aa != bb {
+                    p = self.node_to_round[k as usize] as i32;
+                    pp = self.node_to_round[(k + 1) as usize] as i32;
+                    if aa == bb {
+                        if pp == self.node_to_round[0] as i32 {
+                            self.unskew(first_x, first_y, self.right_type(pp));
+                        } else {
+                            self.unskew(
+                                self.x_coord(pp),
+                                self.y_coord(pp),
+                                self.right_type(pp),
+                            );
+                        };
+                        self.skew(self.cur_x, self.cur_y, self.right_type(p));
+                        bb = self.cur_x;
+                        aa = bb;
+                        dd = self.cur_y;
+                        cc = dd;
+                        if self.right_type(p) > SWITCH_X_AND_Y {
+                            b = -b;
+                            a = -a;
+                        }
+                    } else {
+                        if self.right_type(p) > SWITCH_X_AND_Y {
+                            bb = -bb;
+                            aa = -aa;
+                            b = -b;
+                            a = -a;
+                        }
+                        if pp == self.node_to_round[0] as i32 {
+                            dd = first_y - bb;
+                        } else {
+                            dd = self.y_coord(pp) - bb;
+                        };
+                        if odd(aa - bb) {
+                            if self.right_type(p) > SWITCH_X_AND_Y {
+                                cc = dd - (aa - bb + 1) / 2;
+                            } else {
+                                cc = dd - (aa - bb - 1) / 2;
+                            };
+                        } else {
+                            cc = dd - (aa - bb) / 2;
+                        };
+                    };
+                    d = self.y_coord(p);
+                    if odd(a - b) {
+                        if self.right_type(p) > SWITCH_X_AND_Y {
+                            c = d - (a - b - 1) / 2;
+                        } else {
+                            c = d - (a - b + 1) / 2;
+                        };
+                    } else {
+                        c = d - (a - b) / 2;
+                    };
+                    if b == bb {
+                        alpha = 268435456;
+                    } else {
+                        alpha = self.make_fraction(aa - a, bb - b);
+                    };
+                    if d == dd {
+                        beta = 268435456;
+                    } else {
+                        beta = self.make_fraction(cc - c, dd - d);
+                    };
+                    loop {
+                        let t2 = self.take_fraction(alpha, self.x_coord(p) - b) + a;
+                        self.set_x_coord(p, t2);
+                        let t3 = self.take_fraction(beta, self.y_coord(p) - d) + c;
+                        self.set_y_coord(p, t3);
+                        let t4 = self.take_fraction(alpha, self.right_x(p) - b) + a;
+                        self.set_right_x(p, t4);
+                        let t5 = self.take_fraction(beta, self.right_y(p) - d) + c;
+                        self.set_right_y(p, t5);
+                        p = self.link(p);
+                        let t6 = self.take_fraction(alpha, self.left_x(p) - b) + a;
+                        self.set_left_x(p, t6);
+                        let t7 = self.take_fraction(beta, self.left_y(p) - d) + c;
+                        self.set_left_y(p, t7);
+                        if p == pp {
+                            break;
+                        }
+                    };
+                }
+            }
+        }
+    }
+    /// The `new_boundary` subroutine comes in handy at this point. It inserts
+    /// a new boundary node just after a given node `p`, using a given octant code
+    /// to transform the new node’s coordinates. The “transition” fields are
+    /// not computed here.
+    ///
+    /// §451
+    pub fn new_boundary(&mut self, mut p: i32, mut octant: i32) {
+        let mut q: i32 = 0;
+        let mut r: i32 = 0;
+        q = self.link(p);
+        r = self.get_node(KNOT_NODE_SIZE);
+        self.set_link(r, q);
+        self.set_link(p, r);
+        self.set_left_type(r, self.left_type(q));
+        self.set_left_x(r, self.left_x(q));
+        self.set_left_y(r, self.left_y(q));
+        self.set_right_type(r, ENDPOINT);
+        self.set_left_type(q, ENDPOINT);
+        self.set_right_x(r, octant);
+        self.set_left_x(q, self.right_type(q));
+        self.unskew(self.x_coord(q), self.y_coord(q), self.right_type(q));
+        self.skew(self.cur_x, self.cur_y, octant);
+        self.set_x_coord(r, self.cur_x);
+        self.set_y_coord(r, self.cur_y);
+    }
+    /// Converts a path to a cycle spec.
+    ///
+    /// The `make_spec` routine is what subdivides paths into octants:
+    /// Given a pointer `cur_spec` to a cyclic path, `make_spec` mungs the path data
+    /// and returns a pointer to the corresponding cyclic spec.
+    /// All “dead” cubics (i.e., cubics that don’t move at all from
+    /// their starting points) will have been removed from the result.
+    ///
+    /// The idea of `make_spec` is fairly simple: Each cubic is first
+    /// subdivided, if necessary, into pieces belonging to single octants;
+    /// then the octant boundaries are inserted. But some of the details of
+    /// this transformation are not quite obvious.
+    ///
+    /// If `autorounding>0`, the path will be adjusted so that critical tangent
+    /// directions occur at “good” points with respect to the pen called `cur_pen`.
+    ///
+    /// The resulting spec will have all `x` and `y` coordinates at most
+    /// `2^28-half_unit-1-safety_margin` in absolute value.  The pointer
+    /// that is returned will start some octant, as required by `print_spec`.
+    ///
+    /// §402
+    pub fn make_spec(
+        &mut self,
+        mut h: i32,
+        mut safety_margin: i32,
+        mut tracing: i32,
+    ) -> i32 {
+        let mut ret: i32 = 0;
+        let mut p: i32 = 0;
+        let mut q: i32 = 0;
+        let mut r: i32 = 0;
+        let mut s: i32 = 0;
+        let mut k: i32 = 0;
+        let mut chopped: i32 = 0;
+        let mut o1: i32 = 0;
+        let mut o2: i32 = 0;
+        let mut clockwise: bool = false;
+        let mut dx1: i32 = 0;
+        let mut dy1: i32 = 0;
+        let mut dx2: i32 = 0;
+        let mut dy2: i32 = 0;
+        let mut dmax: i32 = 0;
+        let mut del: i32 = 0;
+        self.cur_spec = h;
+        if tracing > 0 {
+            self.print_path(self.cur_spec, 559, true);
+        }
+        self.max_allowed = 268402687 - safety_margin;
+        p = self.cur_spec;
+        k = 1;
+        chopped = 0;
+        dmax = self.max_allowed / 2;
+        loop {
+            if (self.left_x(p)).abs() >= dmax {
+                if (self.left_x(p)).abs() > self.max_allowed {
+                    chopped = 1;
+                    if self.left_x(p) > 0 {
+                        self.set_left_x(p, self.max_allowed);
+                    } else {
+                        self.set_left_x(p, -self.max_allowed);
+                    };
+                } else if chopped == 0 {
+                    chopped = -1;
+                }
+            }
+            if (self.left_y(p)).abs() >= dmax {
+                if (self.left_y(p)).abs() > self.max_allowed {
+                    chopped = 1;
+                    if self.left_y(p) > 0 {
+                        self.set_left_y(p, self.max_allowed);
+                    } else {
+                        self.set_left_y(p, -self.max_allowed);
+                    };
+                } else if chopped == 0 {
+                    chopped = -1;
+                }
+            }
+            if (self.x_coord(p)).abs() >= dmax {
+                if (self.x_coord(p)).abs() > self.max_allowed {
+                    chopped = 1;
+                    if self.x_coord(p) > 0 {
+                        self.set_x_coord(p, self.max_allowed);
+                    } else {
+                        self.set_x_coord(p, -self.max_allowed);
+                    };
+                } else if chopped == 0 {
+                    chopped = -1;
+                }
+            }
+            if (self.y_coord(p)).abs() >= dmax {
+                if (self.y_coord(p)).abs() > self.max_allowed {
+                    chopped = 1;
+                    if self.y_coord(p) > 0 {
+                        self.set_y_coord(p, self.max_allowed);
+                    } else {
+                        self.set_y_coord(p, -self.max_allowed);
+                    };
+                } else if chopped == 0 {
+                    chopped = -1;
+                }
+            }
+            if (self.right_x(p)).abs() >= dmax {
+                if (self.right_x(p)).abs() > self.max_allowed {
+                    chopped = 1;
+                    if self.right_x(p) > 0 {
+                        self.set_right_x(p, self.max_allowed);
+                    } else {
+                        self.set_right_x(p, -self.max_allowed);
+                    };
+                } else if chopped == 0 {
+                    chopped = -1;
+                }
+            }
+            if (self.right_y(p)).abs() >= dmax {
+                if (self.right_y(p)).abs() > self.max_allowed {
+                    chopped = 1;
+                    if self.right_y(p) > 0 {
+                        self.set_right_y(p, self.max_allowed);
+                    } else {
+                        self.set_right_y(p, -self.max_allowed);
+                    };
+                } else if chopped == 0 {
+                    chopped = -1;
+                }
+            }
+            p = self.link(p);
+            self.set_left_type(p, k);
+            if k < MAX_QUARTERWORD {
+                k += 1;
+            } else {
+                k = 1;
+            };
+            if p == self.cur_spec {
+                break;
+            }
+        };
+        if chopped > 0 {
+            if self.interaction == ERROR_STOP_MODE {}
+            self.print_nl(261);
+            self.print(563);
+            self.help_ptr = 4;
+            self.help_line[3] = 564;
+            self.help_line[2] = 565;
+            self.help_line[1] = 566;
+            self.help_line[0] = 567;
+            self.put_get_error();
+        }
+        self.quadrant_subdivide();
+        if self.internal[35] > 0 && chopped == 0 {
+            self.xy_round();
+        }
+        self.octant_subdivide();
+        if self.internal[35] > 65536 && chopped == 0 {
+            self.diag_round();
+        }
+        p = self.cur_spec;
+        loop {
+            'l22_loop: loop {
+                q = self.link(p);
+                if p != q {
+                    if self.x_coord(p) == self.right_x(p) {
+                        if self.y_coord(p) == self.right_y(p) {
+                            if self.x_coord(p) == self.left_x(q) {
+                                if self.y_coord(p) == self.left_y(q) {
+                                    self.unskew(
+                                        self.x_coord(q),
+                                        self.y_coord(q),
+                                        self.right_type(q),
+                                    );
+                                    self.skew(self.cur_x, self.cur_y, self.right_type(p));
+                                    if self.x_coord(p) == self.cur_x {
+                                        if self.y_coord(p) == self.cur_y {
+                                            self.remove_cubic(p);
+                                            if q != self.cur_spec {
+                                                continue 'l22_loop;
+                                            }
+                                            self.cur_spec = p;
+                                            q = p;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                p = q;
+                break 'l22_loop;
+            };
+            if p == self.cur_spec {
+                break;
+            }
+        };
+        self.turning_number = 0;
+        p = self.cur_spec;
+        q = self.link(p);
+        loop {
+            r = self.link(q);
+            if self.right_type(p) != self.right_type(q) || q == r {
+                'l30: {
+                    self.new_boundary(p, self.right_type(p));
+                    s = self.link(p);
+                    o1 = self.octant_number[(self.right_type(p) - 1) as usize]
+                        as i32;
+                    o2 = self.octant_number[(self.right_type(q) - 1) as usize]
+                        as i32;
+                    match o2 - o1 {
+                        1 | -7 | 7 | -1 => {
+                            break 'l30;
+                        }
+                        2 | -6 => {
+                            clockwise = false;
+                        }
+                        3 | -5 | 4 | -4 | 5 | -3 => {
+                            dx1 = self.x_coord(s) - self.left_x(s);
+                            dy1 = self.y_coord(s) - self.left_y(s);
+                            if dx1 == 0 {
+                                if dy1 == 0 {
+                                    dx1 = self.x_coord(s) - self.right_x(p);
+                                    dy1 = self.y_coord(s) - self.right_y(p);
+                                    if dx1 == 0 {
+                                        if dy1 == 0 {
+                                            dx1 = self.x_coord(s) - self.x_coord(p);
+                                            dy1 = self.y_coord(s) - self.y_coord(p);
+                                        }
+                                    }
+                                }
+                            }
+                            dmax = (dx1).abs();
+                            if (dy1).abs() > dmax {
+                                dmax = (dy1).abs();
+                            }
+                            while dmax < 268435456 {
+                                dmax += dmax;
+                                dx1 += dx1;
+                                dy1 += dy1;
+                            }
+                            dx2 = self.right_x(q) - self.x_coord(q);
+                            dy2 = self.right_y(q) - self.y_coord(q);
+                            if dx2 == 0 {
+                                if dy2 == 0 {
+                                    dx2 = self.left_x(r) - self.x_coord(q);
+                                    dy2 = self.left_y(r) - self.y_coord(q);
+                                    if dx2 == 0 {
+                                        if dy2 == 0 {
+                                            if self.right_type(r) == ENDPOINT {
+                                                self.cur_x = self.x_coord(r);
+                                                self.cur_y = self.y_coord(r);
+                                            } else {
+                                                self.unskew(
+                                                    self.x_coord(r),
+                                                    self.y_coord(r),
+                                                    self.right_type(r),
+                                                );
+                                                self.skew(self.cur_x, self.cur_y, self.right_type(q));
+                                            };
+                                            dx2 = self.cur_x - self.x_coord(q);
+                                            dy2 = self.cur_y - self.y_coord(q);
+                                        }
+                                    }
+                                }
+                            }
+                            dmax = (dx2).abs();
+                            if (dy2).abs() > dmax {
+                                dmax = (dy2).abs();
+                            }
+                            while dmax < 268435456 {
+                                dmax += dmax;
+                                dx2 += dx2;
+                                dy2 += dy2;
+                            }
+                            self.unskew(dx1, dy1, self.right_type(p));
+                            del = self.pyth_add(self.cur_x, self.cur_y);
+                            dx1 = self.make_fraction(self.cur_x, del);
+                            dy1 = self.make_fraction(self.cur_y, del);
+                            self.unskew(dx2, dy2, self.right_type(q));
+                            del = self.pyth_add(self.cur_x, self.cur_y);
+                            dx2 = self.make_fraction(self.cur_x, del);
+                            dy2 = self.make_fraction(self.cur_y, del);
+                            del = self.take_fraction(dx1, dy2)
+                                - self.take_fraction(dx2, dy1);
+                            if del > 4684844 {
+                                clockwise = false;
+                            } else if del < -4684844 {
+                                clockwise = true;
+                            } else {
+                                clockwise = self.rev_turns;
+                            };
+                        }
+                        6 | -2 => {
+                            clockwise = true;
+                        }
+                        0 => {
+                            clockwise = self.rev_turns;
+                        }
+                        _ => {}
+                    };
+                    loop {
+                        if clockwise {
+                            if o1 == 1 {
+                                o1 = 8;
+                            } else {
+                                o1 -= 1;
+                            };
+                        } else if o1 == 8 {
+                            o1 = 1;
+                        } else {
+                            o1 += 1;
+                        };
+                        if o1 == o2 {
+                            break 'l30;
+                        }
+                        self.new_boundary(
+                            s,
+                            self.octant_code[(o1 - 1) as usize] as i32,
+                        );
+                        s = self.link(s);
+                        self.set_left_x(s, self.right_x(s));
+                    };
+                };
+                if q == r {
+                    q = self.link(q);
+                    r = q;
+                    p = s;
+                    self.set_link(s, q);
+                    self.set_left_x(q, self.right_x(q));
+                    self.set_left_type(q, ENDPOINT);
+                    self.free_node(self.cur_spec, KNOT_NODE_SIZE);
+                    self.cur_spec = q;
+                }
+                p = self.link(p);
+                loop {
+                    s = self.link(p);
+                    o1 = self.octant_number[(self.right_x(p) - 1) as usize] as i32;
+                    o2 = self.octant_number[(self.left_x(s) - 1) as usize] as i32;
+                    if (o1 - o2).abs() == 1 {
+                        if o2 < o1 {
+                            o2 = o1;
+                        }
+                        if odd(o2) {
+                            self.set_right_y(p, AXIS);
+                        } else {
+                            self.set_right_y(p, DIAGONAL);
+                        };
+                    } else {
+                        if o1 == 8 {
+                            self.turning_number += 1;
+                        } else {
+                            self.turning_number -= 1;
+                        };
+                        self.set_right_y(p, AXIS);
+                    };
+                    self.set_left_y(s, self.right_y(p));
+                    p = s;
+                    if p == q {
+                        break;
+                    }
+                };
+            }
+            p = q;
+            q = r;
+            if p == self.cur_spec {
+                break;
+            }
+        };
+        while self.left_type(self.cur_spec) != ENDPOINT {
+            self.cur_spec = self.link(self.cur_spec);
+        }
+        if tracing > 0 {
+            if self.internal[35] <= 0 || chopped != 0 {
+                self.print_spec(560);
+            } else if self.internal[35] > 65536 {
+                self.print_spec(561);
+            } else {
+                self.print_spec(562);
+            };
+        }
+        ret = self.cur_spec;
+        ret
+    }
+}

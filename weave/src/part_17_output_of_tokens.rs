@@ -1,0 +1,654 @@
+//! Part 17: Output of tokens
+//!
+//! # §200
+//!
+//! So far our programs have only built up multi-layered token lists in
+//! `WEAVE`’s internal memory; we have to figure out how to get them into
+//! the desired final form. The job of converting token lists to characters in
+//! the TeX output file is not difficult, although it is an implicitly
+//! recursive process. Four main considerations had to be kept in mind when
+//! this part of `WEAVE` was designed.  (a) There are two modes of output:
+//! `outer` mode, which translates tokens like `force` into line-breaking
+//! control sequences, and `inner` mode, which ignores them except that blank
+//! spaces take the place of line breaks. (b) The `cancel` instruction applies
+//! to adjacent token or tokens that are output, and this cuts across levels
+//! of recursion since ‘`cancel`’ occurs at the beginning or end of a token
+//! list on one level. (c) The TeX output file will be semi-readable if line
+//! breaks are inserted after the result of tokens like `break_space` and
+//! `force`.  (d) The final line break should be suppressed, and there should
+//! be no `force` token output immediately after ‘`\Y\P`’.
+//!
+//! # §201
+//!
+//! The output process uses a stack to keep track of what is going on at
+//! different “levels” as the token lists are being written out. Entries on
+//! this stack have three parts:
+//!
+//! - `end_field` is the `tok_mem` location where the token list of a
+//! particular level will end;
+//!
+//! - `tok_field` is the `tok_mem` location from which the next token
+//! on a particular level will be read;
+//!
+//! - `mode_field` is the current mode, either `inner` or `outer`.
+//!
+//! The current values of these quantities are referred to
+//! quite frequently, so they are stored in a separate place instead of in the
+//! `stack` array. We call the current values `cur_end`, `cur_tok`, and
+//! `cur_mode`.
+//!
+//! The global variable `stack_ptr` tells how many levels of output are
+//! currently in progress. The end of output occurs when an `end_translation`
+//! token is found, so the stack is never empty except when we first begin the
+//! output process.
+//!
+//! # §205
+//!
+//! Conversely, the `pop_level` routine restores the conditions that were in
+//! force when the current level was begun. This subroutine will never be
+//! called when `stack_ptr=1`. It is so simple, we declare it as a macro:
+//!
+//! # §209
+//!
+//! An identifier of length one does not have to be enclosed in braces, and it
+//! looks slightly better if set in a math-italic font instead of a (slightly
+//! narrower) text-italic font. Thus we output ‘`\|a`’ but
+//! ‘`\\{aa}`’.
+//!
+//! # §211
+//!
+//! The current mode does not affect the behavior of `WEAVE`’s output routine
+//! except when we are outputting control tokens.
+//!
+//! # §212
+//!
+//! If several of the tokens `break_space`, `force`, `big_force` occur in a
+//! row, possibly mixed with blank spaces (which are ignored),
+//! the largest one is used. A line break also occurs in the output file,
+//! except at the very end of the translation. The very first line break
+//! is suppressed (i.e., a line break that follows ‘`\Y\P`’).
+//!
+//! # §213
+//!
+//! The remaining part of `make_output` is somewhat more complicated. When we
+//! output a module name, we may need to enter the parsing and translation
+//! routines, since the name may contain Pascal code embedded in
+//! `|…|` constructions. This Pascal code is placed at the end of the active
+//! input buffer and the translation process uses the end of the active
+//! `tok_mem` area.
+//!
+//! # §216
+//!
+//! The Pascal text enclosed in `|…|` should not contain ‘`|`’ characters,
+//! except within strings. We put a ‘`|`’ at the front of the buffer, so that an
+//! error message that displays the whole buffer will look a little bit sensible.
+//! The variable `string_delimiter` is zero outside of strings, otherwise it
+//! equals the delimiter that began the string being copied.
+use super::*;
+/// Value of `mode` for Pascal texts within TeX texts.
+///
+/// §201
+pub const INNER: i32 = 0;
+/// Returned by `get_output` for module names.
+///
+/// §206
+pub const MOD_NAME: i32 = 128;
+/// Value of `mode` for Pascal texts in modules.
+///
+/// §201
+pub const OUTER: i32 = 1;
+/// Returned by `get_output` for reserved words.
+///
+/// §206
+pub const RES_WORD: i32 = 129;
+impl Weave {
+    /// Current ending location in `tok_mem`.
+    ///
+    /// §202
+    pub fn cur_end(&self) -> i32 {
+        self.cur_state.end_field
+    }
+    /// Current ending location in `tok_mem`.
+    ///
+    /// §202
+    pub fn set_cur_end(&mut self, v: i32) {
+        self.cur_state.end_field = v;
+    }
+    /// Location of next output token in `tok_mem`.
+    ///
+    /// §202
+    pub fn cur_tok(&self) -> i32 {
+        self.cur_state.tok_field
+    }
+    /// Location of next output token in `tok_mem`.
+    ///
+    /// §202
+    pub fn set_cur_tok(&mut self, v: i32) {
+        self.cur_state.tok_field = v;
+    }
+    /// Current mode of interpretation.
+    ///
+    /// §202
+    pub fn cur_mode(&self) -> i32 {
+        self.cur_state.mode_field
+    }
+    /// Current mode of interpretation.
+    ///
+    /// §202
+    pub fn set_cur_mode(&mut self, v: i32) {
+        self.cur_state.mode_field = v;
+    }
+    /// Suspends the current level.
+    ///
+    /// To insert token-list `p` into the output, the `push_level` subroutine
+    /// is called; it saves the old level of output and gets a new one going.
+    /// The value of `cur_mode` is not changed.
+    ///
+    /// §204
+    pub fn push_level(&mut self, mut p: i32) {
+        if self.stack_ptr == STACK_SIZE {
+            self.term_out.write_ln();
+            self.term_out.write_text(b"! Sorry, ");
+            self.term_out.write_text(b"stack");
+            self.term_out.write_text(b" capacity exceeded");
+            self.error();
+            self.history = FATAL_MESSAGE;
+            self.jump_out();
+        } else {
+            if self.stack_ptr > 0 {
+                self.stack[(self.stack_ptr - 1) as usize] = self.cur_state;
+            }
+            self.stack_ptr += 1;
+            self.set_cur_tok(self.tok_start[p as usize] as i32);
+            self.set_cur_end(self.tok_start[(p + 1) as usize] as i32);
+        };
+    }
+    /// Returns the next token of output.
+    ///
+    /// The `get_output` function returns the next byte of output that is not a
+    /// reference to a token list. It returns the values `identifier` or `res_word`
+    /// or `mod_name` if the next token is to be an identifier (typeset in
+    /// italics), a reserved word (typeset in boldface) or a module name (typeset
+    /// by a complex routine that might generate additional levels of output).
+    /// In these cases `cur_name` points to the identifier or module name in
+    /// question.
+    ///
+    /// §206
+    pub fn get_output(&mut self) -> i32 {
+        let mut ret: i32 = 0;
+        let mut a: i32 = 0;
+        'l20_loop: loop {
+            while self.cur_tok() == self.cur_end() {
+                self.stack_ptr -= 1;
+                self.cur_state = self.stack[(self.stack_ptr - 1) as usize];
+            }
+            a = self.tok_mem[self.cur_tok() as usize] as i32;
+            self.set_cur_tok(self.cur_tok() + 1);
+            if a >= 256 {
+                self.cur_name = a % ID_FLAG;
+                match a / ID_FLAG {
+                    2 => {
+                        a = RES_WORD;
+                    }
+                    3 => {
+                        a = MOD_NAME;
+                    }
+                    4 => {
+                        self.push_level(self.cur_name);
+                        continue 'l20_loop;
+                    }
+                    5 => {
+                        self.push_level(self.cur_name);
+                        self.set_cur_mode(INNER);
+                        continue 'l20_loop;
+                    }
+                    _ => {
+                        a = IDENTIFIER;
+                    }
+                };
+            }
+            ret = a;
+            break 'l20_loop;
+        };
+        ret
+    }
+    /// Outputs the current token list.
+    ///
+    /// The real work associated with token output is done by `make_output`.
+    /// This procedure appends an `end_translation` token to the current token list,
+    /// and then it repeatedly calls `get_output` and feeds characters to the output
+    /// buffer until reaching the `end_translation` sentinel. It is possible for
+    /// `make_output` to
+    /// be called recursively, since a module name may include embedded Pascal text; however, the depth of recursion never exceeds one level, since
+    /// module names cannot be inside of module names.
+    ///
+    /// A procedure called `output_Pascal` does the scanning, translation, and
+    /// output of Pascal text within ‘`|…|`’ brackets, and this procedure uses
+    /// `make_output` to output the current token list. Thus, the recursive call
+    /// of `make_output` actually occurs when `make_output` calls `output_Pascal`
+    /// while outputting the name of a module.
+    ///
+    /// §207
+    pub fn output_pascal(&mut self) {
+        let mut save_tok_ptr: i32 = 0;
+        let mut save_text_ptr: i32 = 0;
+        let mut save_next_control: i32 = 0;
+        let mut p: i32 = 0;
+        save_tok_ptr = self.tok_ptr;
+        save_text_ptr = self.text_ptr;
+        save_next_control = self.next_control;
+        self.next_control = 124;
+        p = self.pascal_translate();
+        self.tok_mem[self.tok_ptr as usize] = (p + 51200) as u16;
+        self.tok_ptr += 1;
+        self.make_output();
+        self.text_ptr = save_text_ptr;
+        self.tok_ptr = save_tok_ptr;
+        self.next_control = save_next_control;
+    }
+    /// Outputs the equivalents of tokens.
+    ///
+    /// Here is `WEAVE`’s major output handler.
+    ///
+    /// §208
+    pub fn make_output(&mut self) {
+        let mut a: i32 = 0;
+        let mut b: i32 = 0;
+        let mut k: i32 = 0;
+        let mut k_limit: i32 = 0;
+        let mut w: i32 = 0;
+        let mut j: i32 = 0;
+        let mut string_delimiter: i32 = 0;
+        let mut save_loc: i32 = 0;
+        let mut save_limit: i32 = 0;
+        let mut cur_mod_name: i32 = 0;
+        let mut save_mode: i32 = 0;
+        self.tok_mem[self.tok_ptr as usize] = END_TRANSLATION as u16;
+        self.tok_ptr += 1;
+        self.text_ptr += 1;
+        self.tok_start[self.text_ptr as usize] = self.tok_ptr as u16;
+        self.push_level(self.text_ptr - 1);
+        loop {
+            a = self.get_output();
+            'l21_loop: loop {
+                match a {
+                    END_TRANSLATION => {
+                        return;
+                    }
+                    IDENTIFIER | RES_WORD => {
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 92;
+                        if a == IDENTIFIER {
+                            if self.byte_start[(self.cur_name + WW) as usize] as i32
+                                - self.byte_start[self.cur_name as usize] as i32 == 1
+                            {
+                                if self.out_ptr == LINE_LENGTH {
+                                    self.break_out();
+                                }
+                                self.out_ptr += 1;
+                                self.out_buf[self.out_ptr as usize] = 124;
+                            } else {
+                                if self.out_ptr == LINE_LENGTH {
+                                    self.break_out();
+                                }
+                                self.out_ptr += 1;
+                                self.out_buf[self.out_ptr as usize] = 92;
+                            };
+                        } else {
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 38;
+                        };
+                        if self.byte_start[(self.cur_name + WW) as usize] as i32
+                            - self.byte_start[self.cur_name as usize] as i32 == 1
+                        {
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = self
+                                .byte_mem[(self.cur_name % WW)
+                                as usize][self.byte_start[self.cur_name as usize] as i32
+                                as usize] as i32 as u8;
+                        } else {
+                            self.out_name(self.cur_name);
+                        };
+                    }
+                    MOD_NAME => {
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 92;
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 88;
+                        self.cur_xref = self.xref[self.cur_name as usize] as i32;
+                        if self.num(self.cur_xref) >= DEF_FLAG {
+                            self.out_mod(self.num(self.cur_xref) - DEF_FLAG);
+                            if self.phase_three {
+                                self.cur_xref = self.xlink(self.cur_xref);
+                                while self.num(self.cur_xref) >= DEF_FLAG {
+                                    if self.out_ptr == LINE_LENGTH {
+                                        self.break_out();
+                                    }
+                                    self.out_ptr += 1;
+                                    self.out_buf[self.out_ptr as usize] = 44;
+                                    if self.out_ptr == LINE_LENGTH {
+                                        self.break_out();
+                                    }
+                                    self.out_ptr += 1;
+                                    self.out_buf[self.out_ptr as usize] = 32;
+                                    self.out_mod(self.num(self.cur_xref) - DEF_FLAG);
+                                    self.cur_xref = self.xlink(self.cur_xref);
+                                }
+                            }
+                        } else {
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 48;
+                        };
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 58;
+                        k = self.byte_start[self.cur_name as usize] as i32;
+                        w = self.cur_name % WW;
+                        k_limit = self.byte_start[(self.cur_name + WW) as usize]
+                            as i32;
+                        cur_mod_name = self.cur_name;
+                        while k < k_limit {
+                            b = self.byte_mem[w as usize][k as usize] as i32;
+                            k += 1;
+                            if b == 64 {
+                                if self.byte_mem[w as usize][k as usize] as i32 != 64 {
+                                    self.term_out.write_ln();
+                                    self.term_out
+                                        .write_text(b"! Illegal control code in section name:");
+                                    self.term_out.write_ln();
+                                    self.term_out.write_char(b'<');
+                                    self.print_id(cur_mod_name);
+                                    self.term_out.write_text(b"> ");
+                                    self.history = ERROR_MESSAGE;
+                                }
+                                k += 1;
+                            }
+                            if b != 124 {
+                                if self.out_ptr == LINE_LENGTH {
+                                    self.break_out();
+                                }
+                                self.out_ptr += 1;
+                                self.out_buf[self.out_ptr as usize] = b as u8;
+                            } else {
+                                j = self.limit + 1;
+                                self.buffer[j as usize] = 124;
+                                string_delimiter = 0;
+                                'l31: loop {
+                                    if k >= k_limit {
+                                        self.term_out.write_ln();
+                                        self.term_out
+                                            .write_text(b"! Pascal text in section name didn't end:");
+                                        self.term_out.write_ln();
+                                        self.term_out.write_char(b'<');
+                                        self.print_id(cur_mod_name);
+                                        self.term_out.write_text(b"> ");
+                                        self.history = ERROR_MESSAGE;
+                                        break 'l31;
+                                    }
+                                    b = self.byte_mem[w as usize][k as usize] as i32;
+                                    k += 1;
+                                    if b == 64 {
+                                        if j > LONG_BUF_SIZE - 4 {
+                                            self.term_out.write_ln();
+                                            self.term_out.write_text(b"! Sorry, ");
+                                            self.term_out.write_text(b"buffer");
+                                            self.term_out.write_text(b" capacity exceeded");
+                                            self.error();
+                                            self.history = FATAL_MESSAGE;
+                                            self.jump_out();
+                                        }
+                                        self.buffer[(j + 1) as usize] = 64;
+                                        self.buffer[(j + 2) as usize] = self
+                                            .byte_mem[w as usize][k as usize] as i32 as u8;
+                                        j += 2;
+                                        k += 1;
+                                    } else {
+                                        if b == 34 || b == 39 {
+                                            if string_delimiter == 0 {
+                                                string_delimiter = b;
+                                            } else if string_delimiter == b {
+                                                string_delimiter = 0;
+                                            }
+                                        }
+                                        if b != 124 || string_delimiter != 0 {
+                                            if j > LONG_BUF_SIZE - 3 {
+                                                self.term_out.write_ln();
+                                                self.term_out.write_text(b"! Sorry, ");
+                                                self.term_out.write_text(b"buffer");
+                                                self.term_out.write_text(b" capacity exceeded");
+                                                self.error();
+                                                self.history = FATAL_MESSAGE;
+                                                self.jump_out();
+                                            }
+                                            j += 1;
+                                            self.buffer[j as usize] = b as u8;
+                                        } else {
+                                            break 'l31;
+                                        };
+                                    };
+                                };
+                                save_loc = self.loc;
+                                save_limit = self.limit;
+                                self.loc = self.limit + 2;
+                                self.limit = j + 1;
+                                self.buffer[self.limit as usize] = 124;
+                                self.output_pascal();
+                                self.loc = save_loc;
+                                self.limit = save_limit;
+                            };
+                        }
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 92;
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 88;
+                    }
+                    MATH_BIN | MATH_OP | MATH_REL => {
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 92;
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 109;
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 97;
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 116;
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 104;
+                        if a == MATH_BIN {
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 98;
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 105;
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 110;
+                        } else if a == MATH_REL {
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 114;
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 101;
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 108;
+                        } else {
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 111;
+                            if self.out_ptr == LINE_LENGTH {
+                                self.break_out();
+                            }
+                            self.out_ptr += 1;
+                            self.out_buf[self.out_ptr as usize] = 112;
+                        };
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = 123;
+                    }
+                    CANCEL => {
+                        loop {
+                            a = self.get_output();
+                            if a < BACKUP || a > BIG_FORCE {
+                                break;
+                            }
+                        };
+                        continue 'l21_loop;
+                    }
+                    BIG_CANCEL => {
+                        loop {
+                            a = self.get_output();
+                            if a < BACKUP && a != 32 || a > BIG_FORCE {
+                                break;
+                            }
+                        };
+                        continue 'l21_loop;
+                    }
+                    INDENT
+                    | OUTDENT
+                    | OPT
+                    | BACKUP
+                    | BREAK_SPACE
+                    | FORCE
+                    | BIG_FORCE => {
+                        if a < BREAK_SPACE {
+                            if self.cur_mode() == OUTER {
+                                if self.out_ptr == LINE_LENGTH {
+                                    self.break_out();
+                                }
+                                self.out_ptr += 1;
+                                self.out_buf[self.out_ptr as usize] = 92;
+                                if self.out_ptr == LINE_LENGTH {
+                                    self.break_out();
+                                }
+                                self.out_ptr += 1;
+                                self.out_buf[self.out_ptr as usize] = (a - 87) as u8;
+                                if a == OPT {
+                                    if self.out_ptr == LINE_LENGTH {
+                                        self.break_out();
+                                    }
+                                    self.out_ptr += 1;
+                                    self.out_buf[self.out_ptr as usize] = self.get_output()
+                                        as u8;
+                                }
+                            } else if a == OPT {
+                                b = self.get_output();
+                            }
+                        } else {
+                            b = a;
+                            save_mode = self.cur_mode();
+                            loop {
+                                a = self.get_output();
+                                if a == CANCEL || a == BIG_CANCEL {
+                                    continue 'l21_loop;
+                                }
+                                if a != 32 && a < BREAK_SPACE || a > BIG_FORCE {
+                                    if save_mode == OUTER {
+                                        if self.out_ptr > 3 {
+                                            if self.out_buf[self.out_ptr as usize] as i32 == 80
+                                                && self.out_buf[(self.out_ptr - 1) as usize] as i32 == 92
+                                                && self.out_buf[(self.out_ptr - 2) as usize] as i32 == 89
+                                                && self.out_buf[(self.out_ptr - 3) as usize] as i32 == 92
+                                            {
+                                                continue 'l21_loop;
+                                            }
+                                        }
+                                        if self.out_ptr == LINE_LENGTH {
+                                            self.break_out();
+                                        }
+                                        self.out_ptr += 1;
+                                        self.out_buf[self.out_ptr as usize] = 92;
+                                        if self.out_ptr == LINE_LENGTH {
+                                            self.break_out();
+                                        }
+                                        self.out_ptr += 1;
+                                        self.out_buf[self.out_ptr as usize] = (b - 87) as u8;
+                                        if a != END_TRANSLATION {
+                                            self.finish_line();
+                                        }
+                                    } else if a != END_TRANSLATION && self.cur_mode() == INNER {
+                                        if self.out_ptr == LINE_LENGTH {
+                                            self.break_out();
+                                        }
+                                        self.out_ptr += 1;
+                                        self.out_buf[self.out_ptr as usize] = 32;
+                                    }
+                                    continue 'l21_loop;
+                                }
+                                if a > b {
+                                    b = a;
+                                }
+                            };
+                        };
+                    }
+                    _ => {
+                        if self.out_ptr == LINE_LENGTH {
+                            self.break_out();
+                        }
+                        self.out_ptr += 1;
+                        self.out_buf[self.out_ptr as usize] = a as u8;
+                    }
+                };
+                break 'l21_loop;
+            };
+        };
+    }
+}

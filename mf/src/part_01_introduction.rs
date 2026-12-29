@@ -1,0 +1,724 @@
+//! Part 1: Introduction
+//!
+//! # §1
+//!
+//! This is METAFONT, a font compiler intended to produce typefaces of high quality.
+//! The Pascal program that follows is the definition of METAFONT84, a standard
+//! version of METAFONT that is designed to be highly portable so that identical output
+//! will be obtainable on a great variety of computers. The conventions
+//! of METAFONT84 are the same as those of TeX82.
+//!
+//! The main purpose of the following program is to explain the algorithms of METAFONT as clearly as possible. As a result, the program will not necessarily be very
+//! efficient when a particular Pascal compiler has translated it into a
+//! particular machine language. However, the program has been written so that it
+//! can be tuned to run efficiently in a wide variety of operating environments
+//! by making comparatively few changes. Such flexibility is possible because
+//! the documentation that follows is written in the `WEB` language, which is
+//! at a higher level than Pascal; the preprocessing step that converts `WEB`
+//! to Pascal is able to introduce most of the necessary refinements.
+//! Semi-automatic translation to other languages is also feasible, because the
+//! program below does not make extensive use of features that are peculiar to
+//! Pascal.
+//!
+//! A large piece of software like METAFONT has inherent complexity that cannot
+//! be reduced below a certain level of difficulty, although each individual
+//! part is fairly simple by itself. The `WEB` language is intended to make
+//! the algorithms as readable as possible, by reflecting the way the
+//! individual program pieces fit together and by providing the
+//! cross-references that connect different parts. Detailed comments about
+//! what is going on, and about why things were done in certain ways, have
+//! been liberally sprinkled throughout the program.  These comments explain
+//! features of the implementation, but they rarely attempt to explain the
+//! METAFONT language itself, since the reader is supposed to be familiar with
+//! *The METAFONTbook*.
+//!
+//! # §2
+//!
+//! The present implementation has a long ancestry, beginning in the spring
+//! of 1977, when its author wrote a prototype set of subroutines and macros
+//! that were used to develop the first Computer Modern fonts.
+//! This original proto-METAFONT required the user to recompile a SAIL program
+//! whenever any character was changed, because it was not a “language” for
+//! font design; the language was SAIL. After several hundred characters
+//! had been designed in that way, the author developed an interpretable language
+//! called METAFONT, in which it was possible to express the Computer Modern programs
+//! less cryptically. A complete METAFONT processor was designed and coded by the
+//! author in 1979. This program, written in SAIL, was adapted for use
+//! with a variety of typesetting equipment and display terminals by Leo Guibas,
+//! Lyle Ramshaw, and David Fuchs.
+//! Major improvements to the design of Computer Modern fonts were made in the
+//! spring of 1982, after which it became clear that a new language would
+//! better express the needs of letterform designers. Therefore an entirely
+//! new METAFONT language and system were developed in 1984; the present system
+//! retains the name and some of the spirit of METAFONT79, but all of the details
+//! have changed.
+//!
+//! No doubt there still is plenty of room for improvement, but the author
+//! is firmly committed to keeping METAFONT84 “frozen” from now on; stability
+//! and reliability are to be its main virtues.
+//!
+//! On the other hand, the `WEB` description can be extended without changing
+//! the core of METAFONT84 itself, and the program has been designed so that such
+//! extensions are not extremely difficult to make.
+//! The `banner` string defined here should be changed whenever METAFONT undergoes any modifications, so that it will be clear which version of
+//! METAFONT might be the guilty party when a problem arises.
+//!
+//! If this program is changed, the resulting system should not be called
+//! ‘METAFONT’; the official name ‘METAFONT’ by itself is reserved
+//! for software systems that are fully compatible with each other.
+//! A special test suite called the “`TRAP` test” is available for
+//! helping to determine whether an implementation deserves to be
+//! known as ‘METAFONT’ \[cf. Stanford Computer Science report CS1095,
+//! January 1986\].
+//!
+//! # §3
+//!
+//! Different Pascals have slightly different conventions, and the present
+//! program expresses METAFONT in terms of the Pascal that was
+//! available to the author in 1984. Constructions that apply to
+//! this particular compiler, which we shall call Pascal-H, should help the
+//! reader see how to make an appropriate interface for other systems
+//! if necessary. (Pascal-H is Charles Hedrick’s modification of a compiler
+//! for the DECsystem-10 that was originally developed at the University of
+//! Hamburg; cf. *Software—Practice and Experience 6* (1976),
+//! 29–42. The METAFONT program below is intended to be adaptable, without
+//! extensive changes, to most other versions of Pascal, so it does not fully
+//! use the admirable features of Pascal-H. Indeed, a conscious effort has been
+//! made here to avoid using several idiosyncratic features of standard
+//! Pascal itself, so that most of the code can be translated mechanically
+//! into other high-level languages. For example, the ‘`with`’ and ‘`new`’
+//! features are not used, nor are pointer types, set types, or enumerated
+//! scalar types; there are no ‘`var`’ parameters, except in the case of files
+//! or in the system-dependent `paint_row` procedure;
+//! there are no tag fields on variant records; there are no `real` variables;
+//! no procedures are declared local to other procedures.)
+//!
+//! The portions of this program that involve system-dependent code, where
+//! changes might be necessary because of differences between Pascal compilers
+//! and/or differences between
+//! operating systems, can be identified by looking at the sections whose
+//! numbers are listed under ‘system dependencies’ in the index. Furthermore,
+//! the index entries for ‘dirty Pascal’ list all places where the restrictions
+//! of Pascal have not been followed perfectly, for one reason or another.
+//!
+//! # §5
+//!
+//! The overall METAFONT program begins with the heading just shown, after which
+//! comes a bunch of procedure declarations and function declarations.
+//! Finally we will get to the main program, which begins with the
+//! comment ‘`start_here`’. If you want to skip down to the
+//! main program now, you can look up ‘`start_here`’ in the index.
+//! But the author suggests that the best way to understand this program
+//! is to follow pretty much the order of METAFONT’s components as they appear in the
+//! `WEB` description you are now reading, since the present ordering is
+//! intended to combine the advantages of the “bottom up” and “top down”
+//! approaches to the problem of understanding a somewhat complicated system.
+//!
+//! # §6
+//!
+//! Three labels must be declared in the main program, so we give them
+//! symbolic names.
+//!
+//! # §7
+//!
+//! Some of the code below is intended to be used only when diagnosing the
+//! strange behavior that sometimes occurs when METAFONT is being installed or
+//! when system wizards are fooling around with METAFONT without quite knowing
+//! what they are doing. Such code will not normally be compiled; it is
+//! delimited by the codewords ‘`debug…gubed`’, with apologies
+//! to people who wish to preserve the purity of English.
+//!
+//! Similarly, there is some conditional code delimited by
+//! ‘`stat…tats`’ that is intended for use when statistics are to be
+//! kept about METAFONT’s memory usage.  The `stat` `…` `tats` code also
+//! implements special diagnostic information that is printed when
+//! `tracingedges>1`.
+//!
+//! # §8
+//!
+//! This program has two important variations: (1) There is a long and slow
+//! version called `INIMF`, which does the extra calculations needed to
+//! initialize METAFONT’s internal tables; and (2) there is a shorter and faster
+//! production version, which cuts the initialization to a bare minimum.
+//! Parts of the program that are needed in (1) but not in (2) are delimited by
+//! the codewords ‘`init…tini`’.
+//!
+//! # §9
+//!
+//! If the first character of a Pascal comment is a dollar sign,
+//! Pascal-H treats the comment as a list of “compiler directives” that will
+//! affect the translation of this program into machine language.  The
+//! directives shown below specify full checking and inclusion of the Pascal debugger when METAFONT is being debugged, but they cause range checking and other
+//! redundant code to be eliminated when the production system is being generated.
+//! Arithmetic overflow will be detected in all cases.
+//!
+//! # §10
+//!
+//! This METAFONT implementation conforms to the rules of the *Pascal User
+//! Manual* published by Jensen and Wirth in 1975, except where system-dependent
+//! code is necessary to make a useful system program, and except in another
+//! respect where such conformity would unnecessarily obscure the meaning
+//! and clutter up the code: We assume that `case` statements may include a
+//! default case that applies if no matching label is found. Thus, we shall use
+//! constructions like
+//!
+//! ~~~text
+//! \vbox{\halign{\ignorespaces#\hfil\cr
+//! |case x of|\cr
+//! 1: $\langle\,$code for $x=1\,\rangle$;\cr
+//! 3: $\langle\,$code for $x=3\,\rangle$;\cr
+//! |othercases| $\langle\,$code for |x<>1| and |x<>3|$\,\rangle$\cr
+//! |endcases|\cr}}
+//! ~~~
+//!
+//! since most Pascal compilers have plugged this hole in the language by
+//! incorporating some sort of default mechanism. For example, the Pascal-H compiler allows ‘`others`:’ as a default label, and other Pascals allow
+//! syntaxes like ‘`else`’ or ‘`otherwise`’ or ‘`otherwise`:’, etc. The
+//! definitions of `othercases` and `endcases` should be changed to agree with
+//! local conventions.  Note that no semicolon appears before `endcases` in
+//! this program, so the definition of `endcases` should include a semicolon
+//! if the compiler wants one. (Of course, if no default mechanism is
+//! available, the `case` statements of METAFONT will have to be laboriously
+//! extended by listing all remaining cases. People who are stuck with such
+//! Pascals have, in fact, done this, successfully but not happily!)
+//!
+//! # §11
+//!
+//! The following parameters can be changed at compile time to extend or
+//! reduce METAFONT’s capacity. They may have different values in `INIMF` and
+//! in production versions of METAFONT.
+//!
+//! # §12
+//!
+//! Like the preceding parameters, the following quantities can be changed
+//! at compile time to extend or reduce METAFONT’s capacity. But if they are changed,
+//! it is necessary to rerun the initialization program `INIMF`
+//! to generate new tables for the production METAFONT program.
+//! One can’t simply make helter-skelter changes to the following constants,
+//! since certain rather complex initialization
+//! numbers are computed from them. They are defined here using
+//! `WEB` macros, instead of being put into Pascal’s `const` list, in order to
+//! emphasize this distinction.
+//!
+//! # §13
+//!
+//! In case somebody has inadvertently made bad settings of the “constants,”
+//! METAFONT checks them using a global variable called `bad`.
+//!
+//! This is the first of many sections of METAFONT where global variables are
+//! defined.
+//!
+//! # §14
+//!
+//! Later on we will say ‘`if mem_max>=max_halfword then bad:=10`’,
+//! or something similar. (We can’t do that until `max_halfword` has been defined.)
+//!
+//! # §15
+//!
+//! Labels are given symbolic names by the following definitions, so that
+//! occasional `goto` statements will be meaningful. We insert the label
+//! ‘`exit`’ just before the ‘`end`’ of a procedure in
+//! which we have used the ‘`return`’ statement defined below; the label
+//! ‘`restart`’ is occasionally used at the very beginning of a procedure; and
+//! the label ‘`reswitch`’ is occasionally used just prior to a `case`
+//! statement in which some cases change the conditions and we wish to branch
+//! to the newly applicable case.  Loops that are set up with the `loop`
+//! construction defined below are commonly exited by going to ‘`done`’ or to
+//! ‘`found`’ or to ‘`not_found`’, and they are sometimes repeated by going to
+//! ‘`continue`’.  If two or more parts of a subroutine start differently but
+//! end up the same, the shared code may be gathered together at
+//! ‘`common_ending`’.
+//!
+//! Incidentally, this program never declares a label that isn’t actually used,
+//! because some fussy Pascal compilers will complain about redundant labels.
+//!
+//! # §16
+//!
+//! Here are some macros for common programming idioms.
+use super::*;
+/// Greatest index in METAFONT’s internal `mem` array; must be strictly less than `max_halfword`; must be equal to `mem_top` in `INIMF`, otherwise `>=mem_top`.
+///
+/// §11
+pub const MEM_MAX: i32 = 30000;
+/// Maximum number of internal quantities.
+///
+/// §11
+pub const MAX_INTERNAL: i32 = 100;
+/// Maximum number of characters simultaneously present in current lines of open files; must not exceed `max_halfword`.
+///
+/// §11
+pub const BUF_SIZE: i32 = 500;
+/// Width of context lines on terminal error messages.
+///
+/// §11
+pub const ERROR_LINE: i32 = 72;
+/// Width of first lines of contexts in terminal error messages; should be between 30 and `error_line-15`.
+///
+/// §11
+pub const HALF_ERROR_LINE: i32 = 42;
+/// Width of longest text lines output; should be at least 60.
+///
+/// §11
+pub const MAX_PRINT_LINE: i32 = 79;
+/// Number of pixels in each row of screen display.
+///
+/// §11
+pub const SCREEN_WIDTH: i32 = 768;
+/// Number of pixels in each column of screen display.
+///
+/// §11
+pub const SCREEN_DEPTH: i32 = 1024;
+/// Maximum number of simultaneous input sources.
+///
+/// §11
+pub const STACK_SIZE: i32 = 30;
+/// Maximum number of strings; must not exceed `max_halfword`.
+///
+/// §11
+pub const MAX_STRINGS: i32 = 2000;
+/// The minimum number of characters that should be available for the user’s identifier names and strings, after METAFONT’s own error messages are stored.
+///
+/// §11
+pub const STRING_VACANCIES: i32 = 8000;
+/// Maximum number of characters in strings, including all error messages and help texts, and the names of all identifiers; must exceed `string_vacancies` by the total length of METAFONT’s own strings, which is currently about 22000.
+///
+/// §11
+pub const POOL_SIZE: i32 = 32000;
+/// Space for storing moves in a single octant.
+///
+/// §11
+pub const MOVE_SIZE: i32 = 5000;
+/// Number of autorounded points per cycle.
+///
+/// §11
+pub const MAX_WIGGLE: i32 = 300;
+/// Size of the output buffer, must be a multiple of 8.
+///
+/// §11
+pub const GF_BUF_SIZE: i32 = 800;
+/// File names shouldn’t be longer than this.
+///
+/// §11
+pub const FILE_NAME_SIZE: i32 = 40;
+/// String of length `file_name_size`; tells where the string pool appears.
+///
+/// §11
+pub const POOL_NAME: [u8; 40] = *b"MFbases:MF.POOL                         ";
+/// Maximum number of knots between breakpoints of a path.
+///
+/// §11
+pub const PATH_SIZE: i32 = 300;
+/// Size of stack for bisection algorithms; should probably be left at this value.
+///
+/// §11
+pub const BISTACK_SIZE: i32 = 785;
+/// Maximum number of `TFM` header words, times 4.
+///
+/// §11
+pub const HEADER_SIZE: i32 = 100;
+/// Maximum number of ligature/kern steps, must be at least 255 and at most 32510.
+///
+/// §11
+pub const LIG_TABLE_SIZE: i32 = 5000;
+/// Maximum number of distinct kern amounts.
+///
+/// §11
+pub const MAX_KERNS: i32 = 500;
+/// Maximum number of `fontdimen` parameters.
+///
+/// §11
+pub const MAX_FONT_DIMEN: i32 = 50;
+/// A prime number equal to about 85% of `hash_size`.
+///
+/// §12
+pub const HASH_PRIME: i32 = 1777;
+/// Maximum number of symbolic tokens, must be less than `max_halfword-3*param_size`.
+///
+/// §12
+pub const HASH_SIZE: i32 = 2100;
+/// Maximum number of input files and error insertions that can be going on simultaneously.
+///
+/// §12
+pub const MAX_IN_OPEN: i32 = 6;
+/// Smallest index in the `mem` array, must not be less than `min_halfword`.
+///
+/// §12
+pub const MEM_MIN: i32 = 0;
+/// Maximum number of simultaneous macro parameters.
+///
+/// §12
+pub const PARAM_SIZE: i32 = 150;
+impl Mf {
+    /// This procedure gets things started properly.
+    ///
+    /// ~~~text
+    /// The program begins with a normal \PASCAL\ program heading, whose
+    /// components will be filled in later, using the conventions of \.{WEB}.
+    /// For example, the portion of the program called `\X\glob:Global
+    /// variables\X' below will be replaced by a sequence of variable declarations
+    /// that starts in $\section\glob$ of this documentation. In this way, we are able
+    /// to define each individual global variable when we are prepared to
+    /// understand what it means; we do not have to define all of the globals at
+    /// once.  Cross references in $\section\glob$, where it says ``See also
+    /// sections \gglob, \dots,'' also make it possible to look at the set of
+    /// all global variables, if desired.  Similar remarks apply to the other
+    /// portions of the program heading.
+    /// ~~~
+    ///
+    /// Actually the heading shown here is not quite normal: The `program` line
+    /// does not mention any `output` file, because Pascal-H would ask the METAFONT user
+    /// to specify a file name if `output` were specified here.
+    ///
+    /// §4
+    pub fn initialize(&mut self) {
+        let mut i: i32 = 0;
+        let mut k: i32 = 0;
+        self.xchr[32] = b' ';
+        self.xchr[33] = b'!';
+        self.xchr[34] = b'"';
+        self.xchr[35] = b'#';
+        self.xchr[36] = b'$';
+        self.xchr[37] = b'%';
+        self.xchr[38] = b'&';
+        self.xchr[39] = b'\'';
+        self.xchr[40] = b'(';
+        self.xchr[41] = b')';
+        self.xchr[42] = b'*';
+        self.xchr[43] = b'+';
+        self.xchr[44] = b',';
+        self.xchr[45] = b'-';
+        self.xchr[46] = b'.';
+        self.xchr[47] = b'/';
+        self.xchr[48] = b'0';
+        self.xchr[49] = b'1';
+        self.xchr[50] = b'2';
+        self.xchr[51] = b'3';
+        self.xchr[52] = b'4';
+        self.xchr[53] = b'5';
+        self.xchr[54] = b'6';
+        self.xchr[55] = b'7';
+        self.xchr[56] = b'8';
+        self.xchr[57] = b'9';
+        self.xchr[58] = b':';
+        self.xchr[59] = b';';
+        self.xchr[60] = b'<';
+        self.xchr[61] = b'=';
+        self.xchr[62] = b'>';
+        self.xchr[63] = b'?';
+        self.xchr[64] = b'@';
+        self.xchr[65] = b'A';
+        self.xchr[66] = b'B';
+        self.xchr[67] = b'C';
+        self.xchr[68] = b'D';
+        self.xchr[69] = b'E';
+        self.xchr[70] = b'F';
+        self.xchr[71] = b'G';
+        self.xchr[72] = b'H';
+        self.xchr[73] = b'I';
+        self.xchr[74] = b'J';
+        self.xchr[75] = b'K';
+        self.xchr[76] = b'L';
+        self.xchr[77] = b'M';
+        self.xchr[78] = b'N';
+        self.xchr[79] = b'O';
+        self.xchr[80] = b'P';
+        self.xchr[81] = b'Q';
+        self.xchr[82] = b'R';
+        self.xchr[83] = b'S';
+        self.xchr[84] = b'T';
+        self.xchr[85] = b'U';
+        self.xchr[86] = b'V';
+        self.xchr[87] = b'W';
+        self.xchr[88] = b'X';
+        self.xchr[89] = b'Y';
+        self.xchr[90] = b'Z';
+        self.xchr[91] = b'[';
+        self.xchr[92] = b'\\';
+        self.xchr[93] = b']';
+        self.xchr[94] = b'^';
+        self.xchr[95] = b'_';
+        self.xchr[96] = b'`';
+        self.xchr[97] = b'a';
+        self.xchr[98] = b'b';
+        self.xchr[99] = b'c';
+        self.xchr[100] = b'd';
+        self.xchr[101] = b'e';
+        self.xchr[102] = b'f';
+        self.xchr[103] = b'g';
+        self.xchr[104] = b'h';
+        self.xchr[105] = b'i';
+        self.xchr[106] = b'j';
+        self.xchr[107] = b'k';
+        self.xchr[108] = b'l';
+        self.xchr[109] = b'm';
+        self.xchr[110] = b'n';
+        self.xchr[111] = b'o';
+        self.xchr[112] = b'p';
+        self.xchr[113] = b'q';
+        self.xchr[114] = b'r';
+        self.xchr[115] = b's';
+        self.xchr[116] = b't';
+        self.xchr[117] = b'u';
+        self.xchr[118] = b'v';
+        self.xchr[119] = b'w';
+        self.xchr[120] = b'x';
+        self.xchr[121] = b'y';
+        self.xchr[122] = b'z';
+        self.xchr[123] = b'{';
+        self.xchr[124] = b'|';
+        self.xchr[125] = b'}';
+        self.xchr[126] = b'~';
+        for i0 in 0..=31 {
+            i = i0;
+            self.xchr[i as usize] = b' ';
+        }
+        for i1 in 127..=255 {
+            i = i1;
+            self.xchr[i as usize] = b' ';
+        }
+        for i2 in FIRST_TEXT_CHAR..=LAST_TEXT_CHAR {
+            i = i2;
+            self.xord[(i) as u8 as usize] = 127;
+        }
+        for i3 in 128..=255 {
+            i = i3;
+            self.xord[self.xchr[i as usize] as usize] = i as u8;
+        }
+        for i4 in 0..=126 {
+            i = i4;
+            self.xord[self.xchr[i as usize] as usize] = i as u8;
+        }
+        self.interaction = ERROR_STOP_MODE;
+        self.deletions_allowed = true;
+        self.error_count = 0;
+        self.help_ptr = 0;
+        self.use_err_help = false;
+        self.err_help = 0;
+        self.interrupt = 0;
+        self.ok_to_interrupt = true;
+        self.arith_error = false;
+        self.two_to_the[0] = 1;
+        for i5 in 1..=30 {
+            k = i5;
+            self.two_to_the[k as usize] = 2 * self.two_to_the[(k - 1) as usize];
+        }
+        self.spec_log[0] = 93032640;
+        self.spec_log[1] = 38612034;
+        self.spec_log[2] = 17922280;
+        self.spec_log[3] = 8662214;
+        self.spec_log[4] = 4261238;
+        self.spec_log[5] = 2113709;
+        self.spec_log[6] = 1052693;
+        self.spec_log[7] = 525315;
+        self.spec_log[8] = 262400;
+        self.spec_log[9] = 131136;
+        self.spec_log[10] = 65552;
+        self.spec_log[11] = 32772;
+        self.spec_log[12] = 16385;
+        for i6 in 14..=27 {
+            k = i6;
+            self.spec_log[(k - 1) as usize] = self.two_to_the[(27 - k) as usize];
+        }
+        self.spec_log[27] = 1;
+        self.spec_atan[0] = 27855475;
+        self.spec_atan[1] = 14718068;
+        self.spec_atan[2] = 7471121;
+        self.spec_atan[3] = 3750058;
+        self.spec_atan[4] = 1876857;
+        self.spec_atan[5] = 938658;
+        self.spec_atan[6] = 469357;
+        self.spec_atan[7] = 234682;
+        self.spec_atan[8] = 117342;
+        self.spec_atan[9] = 58671;
+        self.spec_atan[10] = 29335;
+        self.spec_atan[11] = 14668;
+        self.spec_atan[12] = 7334;
+        self.spec_atan[13] = 3667;
+        self.spec_atan[14] = 1833;
+        self.spec_atan[15] = 917;
+        self.spec_atan[16] = 458;
+        self.spec_atan[17] = 229;
+        self.spec_atan[18] = 115;
+        self.spec_atan[19] = 57;
+        self.spec_atan[20] = 29;
+        self.spec_atan[21] = 14;
+        self.spec_atan[22] = 7;
+        self.spec_atan[23] = 4;
+        self.spec_atan[24] = 2;
+        self.spec_atan[25] = 1;
+        for i7 in 1..=MAX_GIVEN_INTERNAL {
+            k = i7;
+            self.internal[(k - 1) as usize] = 0;
+        }
+        self.int_ptr = MAX_GIVEN_INTERNAL;
+        for i8 in 48..=57 {
+            k = i8;
+            self.char_class[k as usize] = DIGIT_CLASS as u8;
+        }
+        self.char_class[46] = PERIOD_CLASS as u8;
+        self.char_class[32] = SPACE_CLASS as u8;
+        self.char_class[37] = PERCENT_CLASS as u8;
+        self.char_class[34] = STRING_CLASS as u8;
+        self.char_class[44] = 5;
+        self.char_class[59] = 6;
+        self.char_class[40] = 7;
+        self.char_class[41] = RIGHT_PAREN_CLASS as u8;
+        for i9 in 65..=90 {
+            k = i9;
+            self.char_class[k as usize] = LETTER_CLASS as u8;
+        }
+        for i10 in 97..=122 {
+            k = i10;
+            self.char_class[k as usize] = LETTER_CLASS as u8;
+        }
+        self.char_class[95] = LETTER_CLASS as u8;
+        self.char_class[60] = 10;
+        self.char_class[61] = 10;
+        self.char_class[62] = 10;
+        self.char_class[58] = 10;
+        self.char_class[124] = 10;
+        self.char_class[96] = 11;
+        self.char_class[39] = 11;
+        self.char_class[43] = 12;
+        self.char_class[45] = 12;
+        self.char_class[47] = 13;
+        self.char_class[42] = 13;
+        self.char_class[92] = 13;
+        self.char_class[33] = 14;
+        self.char_class[63] = 14;
+        self.char_class[35] = 15;
+        self.char_class[38] = 15;
+        self.char_class[64] = 15;
+        self.char_class[36] = 15;
+        self.char_class[94] = 16;
+        self.char_class[126] = 16;
+        self.char_class[91] = LEFT_BRACKET_CLASS as u8;
+        self.char_class[93] = RIGHT_BRACKET_CLASS as u8;
+        self.char_class[123] = 19;
+        self.char_class[125] = 19;
+        for i11 in 0..=31 {
+            k = i11;
+            self.char_class[k as usize] = INVALID_CLASS as u8;
+        }
+        for i12 in 127..=255 {
+            k = i12;
+            self.char_class[k as usize] = INVALID_CLASS as u8;
+        }
+        self.set_next(1, 0);
+        self.set_text(1, 0);
+        self.set_eq_type(1, TAG_TOKEN);
+        self.set_equiv(1, MEM_MIN);
+        for i13 in 2..=2369 {
+            k = i13;
+            self.hash[(k - 1) as usize] = self.hash[0];
+            self.eqtb[(k - 1) as usize] = self.eqtb[0];
+        }
+        self.big_node_size[0] = TRANSFORM_NODE_SIZE as u8;
+        self.big_node_size[1] = PAIR_NODE_SIZE as u8;
+        self.save_ptr = MEM_MIN;
+        self.octant_dir[0] = 548;
+        self.octant_dir[4] = 549;
+        self.octant_dir[5] = 550;
+        self.octant_dir[1] = 551;
+        self.octant_dir[3] = 552;
+        self.octant_dir[7] = 553;
+        self.octant_dir[6] = 554;
+        self.octant_dir[2] = 555;
+        self.max_rounding_ptr = 0;
+        self.octant_code[0] = FIRST_OCTANT as u8;
+        self.octant_code[1] = SECOND_OCTANT as u8;
+        self.octant_code[2] = THIRD_OCTANT as u8;
+        self.octant_code[3] = FOURTH_OCTANT as u8;
+        self.octant_code[4] = FIFTH_OCTANT as u8;
+        self.octant_code[5] = SIXTH_OCTANT as u8;
+        self.octant_code[6] = SEVENTH_OCTANT as u8;
+        self.octant_code[7] = EIGHTH_OCTANT as u8;
+        for i14 in 1..=8 {
+            k = i14;
+            self
+                .octant_number[(self.octant_code[(k - 1) as usize] as i32 - 1)
+                as usize] = k as u8;
+        }
+        self.rev_turns = false;
+        self.x_corr[0] = 0;
+        self.y_corr[0] = 0;
+        self.xy_corr[0] = 0;
+        self.x_corr[4] = 0;
+        self.y_corr[4] = 0;
+        self.xy_corr[4] = 1;
+        self.x_corr[5] = -1 as i16;
+        self.y_corr[5] = 1;
+        self.xy_corr[5] = 0;
+        self.x_corr[1] = 1;
+        self.y_corr[1] = 0;
+        self.xy_corr[1] = 1;
+        self.x_corr[3] = 0;
+        self.y_corr[3] = 1;
+        self.xy_corr[3] = 1;
+        self.x_corr[7] = 0;
+        self.y_corr[7] = 1;
+        self.xy_corr[7] = 0;
+        self.x_corr[6] = 1;
+        self.y_corr[6] = 0;
+        self.xy_corr[6] = 1;
+        self.x_corr[2] = -1 as i16;
+        self.y_corr[2] = 1;
+        self.xy_corr[2] = 0;
+        for i15 in 1..=8 {
+            k = i15;
+            self.z_corr[(k - 1) as usize] = (self.xy_corr[(k - 1) as usize] as i32
+                - self.x_corr[(k - 1) as usize] as i32) as u8;
+        }
+        self.screen_started = false;
+        self.screen_ok = false;
+        for i16 in 0..=15 {
+            k = i16;
+            self.window_open[k as usize] = false;
+            self.window_time[k as usize] = 0;
+        }
+        self.fix_needed = false;
+        self.watch_coefs = true;
+        self.cond_ptr = MEM_MIN;
+        self.if_limit = NORMAL;
+        self.cur_if = 0;
+        self.if_line = 0;
+        self.loop_ptr = MEM_MIN;
+        set_text(&mut self.mf_base_default, b"MFbases:plain.base");
+        self.cur_exp = 0;
+        self.var_flag = 0;
+        self.start_sym = 0;
+        self.long_help_seen = false;
+        for i17 in 0..=255 {
+            k = i17;
+            self.tfm_width[k as usize] = 0;
+            self.tfm_height[k as usize] = 0;
+            self.tfm_depth[k as usize] = 0;
+            self.tfm_ital_corr[k as usize] = 0;
+            self.char_exists[k as usize] = false;
+            self.char_tag[k as usize] = NO_TAG as u8;
+            self.char_remainder[k as usize] = 0;
+            self.skip_table[k as usize] = LIG_TABLE_SIZE as u16;
+        }
+        for i18 in 1..=HEADER_SIZE {
+            k = i18;
+            self.header_byte[(k - 1) as usize] = -1 as i16;
+        }
+        self.bc = 255;
+        self.ec = 0;
+        self.nl = 0;
+        self.nk = 0;
+        self.ne = 0;
+        self.np = 0;
+        self.internal[40] = -65536;
+        self.bch_label = LIG_TABLE_SIZE;
+        self.label_loc[0] = -1 as i16;
+        self.label_ptr = 0;
+        self.gf_prev_ptr = 0;
+        self.total_chars = 0;
+        self.half_buf = GF_BUF_SIZE / 2;
+        self.gf_limit = GF_BUF_SIZE;
+        self.gf_ptr = 0;
+        self.gf_offset = 0;
+        self.base_ident = 0;
+    }
+}

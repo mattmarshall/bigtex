@@ -1,0 +1,601 @@
+//! Printing on the terminal and in the transcript.
+//!
+//! Methods of [`Tex`]:
+//!
+//! - [`print_char`](crate::Tex::print_char): Prints a single character.
+//! - [`print`](crate::Tex::print): Prints string `s`.
+//! - [`slow_print`](crate::Tex::slow_print): Prints string `s`.
+//! - [`print_nl`](crate::Tex::print_nl): Prints string `s` at beginning of line.
+//! - [`print_esc`](crate::Tex::print_esc): Prints escape character, then `s`.
+//! - [`print_the_digs`](crate::Tex::print_the_digs): Prints `dig[k-1]``…``dig[0]`.
+//! - [`print_int`](crate::Tex::print_int): Prints an integer in decimal form.
+//! - [`print_two`](crate::Tex::print_two): Prints two least significant digits.
+//! - [`print_hex`](crate::Tex::print_hex): Prints a positive integer in hexadecimal form.
+//! - [`print_roman_int`](crate::Tex::print_roman_int): Roman numerals are produced by the `print_roman_int` routine.
+//! - [`print_current_string`](crate::Tex::print_current_string): Prints a yet-unmade string.
+//! - [`term_input`](crate::Tex::term_input): Gets a line from the terminal.
+//!
+//! # On-line and off-line printing
+//!
+//! Part 5 of the book, §60 to §77.
+//!
+//! ## §60
+//!
+//! Messages that are sent to a user’s terminal and to the transcript-log file
+//! are produced by several ‘[`print`]’ procedures. These procedures will
+//! direct their output to a variety of places, based on the setting of
+//! the global variable [`selector`], which has the following possible
+//! values:
+//!
+//! - [`term_and_log`], the normal setting, prints on the terminal and on the
+//! transcript file.
+//!
+//! - [`log_only`], prints only on the transcript file.
+//!
+//! - [`term_only`], prints only on the terminal.
+//!
+//! - [`no_print`], doesn’t print at all. This is used only in rare cases
+//! before the transcript file is open.
+//!
+//! - [`pseudo`], puts output into a cyclic buffer that is used
+//! by the [`show_context`] routine; when we get to that routine we shall discuss
+//! the reasoning behind this curious mode.
+//!
+//! - [`new_string`], appends the output to the current string in the
+//! string pool.
+//!
+//! - 0 to 15, prints on one of the sixteen files for `\write` output.
+//!
+//! The symbolic names ‘[`term_and_log`]’, etc., have been assigned
+//! numeric codes that satisfy the convenient relations `no_print+1=term_only`,
+//! `no_print+2=log_only`, `term_only+2=log_only+1=term_and_log`.
+//!
+//! Three additional global variables, [`tally`] and [`term_offset`] and
+//! [`file_offset`], record the number of characters that have been printed
+//! since they were most recently cleared to zero. We use [`tally`] to record
+//! the length of (possibly very long) stretches of printing; [`term_offset`]
+//! and [`file_offset`], on the other hand, keep track of how many characters
+//! have appeared so far on the current line that has been output to the
+//! terminal or to the transcript file, respectively.
+//!
+//! ## §62
+//!
+//! Macro abbreviations for output to the terminal and to the log file are
+//! defined here for convenience. Some systems need special conventions
+//! for terminal output, and it is possible to adhere to those conventions
+//! by changing `wterm`, `wterm_ln`, and `wterm_cr` in this section.
+//!
+//! ## §67
+//!
+//! Here is the very first thing that TeX prints: a headline that identifies
+//! the version number and format package. The [`term_offset`] variable is temporarily
+//! incorrect, but the discrepancy is not serious since we assume that this
+//! part of the program is system dependent.
+//!
+//! ## §74
+//!
+//! Old versions of TeX needed a procedure called `print_ASCII` whose function
+//! is now subsumed by [`print`]. We retain the old name here as a possible aid to
+//! future software archæologists.
+//!
+//! [`file_offset`]: field@crate::print::Printer::file_offset
+//! [`log_only`]: crate::print::LOG_ONLY
+//! [`new_string`]: crate::print::NEW_STRING
+//! [`no_print`]: crate::print::NO_PRINT
+//! [`print`]: crate::Tex::print
+//! [`pseudo`]: crate::print::PSEUDO
+//! [`selector`]: field@crate::print::Printer::selector
+//! [`show_context`]: crate::Tex::show_context
+//! [`tally`]: field@crate::print::Printer::tally
+//! [`term_and_log`]: crate::print::TERM_AND_LOG
+//! [`term_offset`]: field@crate::print::Printer::term_offset
+//! [`term_only`]: crate::print::TERM_ONLY
+
+use crate::Tex;
+use crate::config::{ERROR_LINE, MAX_PRINT_LINE, POOL_SIZE};
+use pascal_rt::{TextFile, boxed, odd, stdout, take, zero};
+
+/// Printing is destined for the transcript file only.
+///
+/// §60
+pub const LOG_ONLY: i32 = 18;
+
+/// Printing is deflected to the string pool.
+///
+/// §60
+pub const NEW_STRING: i32 = 21;
+
+/// [`selector`] setting that makes data disappear.
+///
+/// §60
+///
+/// [`selector`]: field@crate::print::Printer::selector
+pub const NO_PRINT: i32 = 16;
+
+/// Special [`selector`] setting for [`show_context`].
+///
+/// §60
+///
+/// [`selector`]: field@crate::print::Printer::selector
+/// [`show_context`]: crate::Tex::show_context
+pub const PSEUDO: i32 = 20;
+
+/// Normal [`selector`] setting.
+///
+/// §60
+///
+/// [`selector`]: field@crate::print::Printer::selector
+pub const TERM_AND_LOG: i32 = 19;
+
+/// Printing is destined for the terminal only.
+///
+/// §60
+pub const TERM_ONLY: i32 = 17;
+
+/// Printing on the terminal and in the transcript.
+pub struct Printer {
+    pub output: TextFile,
+    /// The terminal as an output file.
+    ///
+    /// §38
+    pub term_out: TextFile,
+    /// Transcript of TeX session.
+    ///
+    /// §60
+    pub log_file: TextFile,
+    /// Where to print a message.
+    ///
+    /// §60
+    pub selector: i32,
+    /// Digits in a number being output.
+    ///
+    /// §60
+    pub dig: Box<[u8]>,
+    /// The number of characters recently printed.
+    ///
+    /// §60
+    pub tally: i32,
+    /// The number of characters on the current terminal line.
+    ///
+    /// §60
+    pub term_offset: i32,
+    /// The number of characters on the current file line.
+    ///
+    /// §60
+    pub file_offset: i32,
+    /// Circular buffer for pseudoprinting.
+    ///
+    /// §60
+    pub trick_buf: Box<[u8]>,
+    /// Threshold for pseudoprinting, explained later.
+    ///
+    /// §60
+    pub trick_count: i32,
+    /// Another variable for pseudoprinting.
+    ///
+    /// §60
+    pub first_count: i32,
+    /// §1529
+    pub write_file: Box<[TextFile]>,
+    /// §1529
+    pub write_open: Box<[bool]>,
+    /// [`eqtb`] address of `\write`.
+    ///
+    /// §1532
+    ///
+    /// [`eqtb`]: field@crate::equivalents::Equivalents::eqtb
+    pub write_loc: i32,
+}
+
+impl Default for Printer {
+    fn default() -> Self {
+        Printer {
+            output: stdout(),
+            term_out: zero(),
+            log_file: zero(),
+            selector: 0,
+            dig: boxed(23),
+            tally: 0,
+            term_offset: 0,
+            file_offset: 0,
+            trick_buf: boxed(80),
+            trick_count: 0,
+            first_count: 0,
+            write_file: boxed(16),
+            write_open: boxed(18),
+            write_loc: 0,
+        }
+    }
+}
+
+impl Printer {
+    /// Prints an end-of-line.
+    ///
+    /// To end a line of text output, we call `print_ln`.
+    ///
+    /// §63
+    pub fn print_ln(&mut self) {
+        match self.selector {
+            TERM_AND_LOG => {
+                self.term_out.write_ln();
+                self.log_file.write_ln();
+                self.term_offset = 0;
+                self.file_offset = 0;
+            }
+            LOG_ONLY => {
+                self.log_file.write_ln();
+                self.file_offset = 0;
+            }
+            TERM_ONLY => {
+                self.term_out.write_ln();
+                self.term_offset = 0;
+            }
+            NO_PRINT | PSEUDO | NEW_STRING => {}
+            _ => {
+                self.write_file[self.selector as usize].write_ln();
+            }
+        };
+    }
+}
+
+/// # Printing on the terminal and in the transcript
+///
+/// See [`print`](crate::print).
+impl Tex {
+    /// Prints a single character.
+    ///
+    /// The `print_char` procedure sends one character to the desired destination,
+    /// using the [`xchr`] array to map it into an external character compatible with
+    /// [`input_ln`]. All printing comes through [`print_ln`] or `print_char`.
+    ///
+    /// §64
+    ///
+    /// [`input_ln`]: crate::Tex::input_ln
+    /// [`print_ln`]: crate::print::Printer::print_ln
+    /// [`xchr`]: field@crate::strings::StringPool::xchr
+    pub fn print_char(&mut self, mut s: i32) {
+        if s == self.equivalents.new_line_char() {
+            if self.printer.selector < PSEUDO {
+                self.printer.print_ln();
+                return;
+            }
+        }
+        match self.printer.selector {
+            TERM_AND_LOG => {
+                self.printer.term_out.write_char(self.strings.xchr[s as usize]);
+                self.printer.log_file.write_char(self.strings.xchr[s as usize]);
+                self.printer.term_offset += 1;
+                self.printer.file_offset += 1;
+                if self.printer.term_offset == MAX_PRINT_LINE {
+                    self.printer.term_out.write_ln();
+                    self.printer.term_offset = 0;
+                }
+                if self.printer.file_offset == MAX_PRINT_LINE {
+                    self.printer.log_file.write_ln();
+                    self.printer.file_offset = 0;
+                }
+            }
+            LOG_ONLY => {
+                self.printer.log_file.write_char(self.strings.xchr[s as usize]);
+                self.printer.file_offset += 1;
+                if self.printer.file_offset == MAX_PRINT_LINE {
+                    self.printer.print_ln();
+                }
+            }
+            TERM_ONLY => {
+                self.printer.term_out.write_char(self.strings.xchr[s as usize]);
+                self.printer.term_offset += 1;
+                if self.printer.term_offset == MAX_PRINT_LINE {
+                    self.printer.print_ln();
+                }
+            }
+            NO_PRINT => {}
+            PSEUDO => {
+                if self.printer.tally < self.printer.trick_count {
+                    self.printer.trick_buf[(self.printer.tally % ERROR_LINE) as usize] = s
+                        as u8;
+                }
+            }
+            NEW_STRING => {
+                if self.strings.pool_ptr < POOL_SIZE {
+                    self.strings.str_pool[self.strings.pool_ptr as usize] = s as u8;
+                    self.strings.pool_ptr += 1;
+                }
+            }
+            _ => {
+                self.printer
+                    .write_file[self.printer.selector as usize]
+                    .write_char(self.strings.xchr[s as usize]);
+            }
+        };
+        self.printer.tally += 1;
+    }
+
+    /// Prints string `s`.
+    ///
+    /// An entire string is output by calling `print`. Note that if we are outputting
+    /// the single standard ASCII character `c`, we could call `print("c")`, since
+    /// `"c"=99` is the number of a single-character string, as explained above. But
+    /// [`print_char("c")`] is quicker, so TeX goes directly to the [`print_char`]
+    /// routine when it knows that this is safe. (The present implementation
+    /// assumes that it is always safe to print a visible ASCII character.)
+    ///
+    /// §65
+    ///
+    /// [`print_char`]: crate::Tex::print_char
+    /// [`print_char("c")`]: crate::Tex::print_char
+    pub fn print(&mut self, mut s: i32) {
+        let mut j: i32 = 0;
+        let mut nl: i32 = 0;
+        if s >= self.strings.str_ptr {
+            s = 261;
+        } else if s < 256 {
+            if s < 0 {
+                s = 261;
+            } else {
+                if self.printer.selector > PSEUDO {
+                    self.print_char(s);
+                    return;
+                }
+                if s == self.equivalents.new_line_char() {
+                    if self.printer.selector < PSEUDO {
+                        self.printer.print_ln();
+                        return;
+                    }
+                }
+                nl = self.equivalents.new_line_char();
+                self.equivalents.set_new_line_char(-1);
+                j = self.strings.str_start[s as usize];
+                while j < self.strings.str_start[(s + 1) as usize] {
+                    self.print_char(self.strings.str_pool[j as usize] as i32);
+                    j += 1;
+                }
+                self.equivalents.set_new_line_char(nl);
+                return;
+            };
+        }
+        j = self.strings.str_start[s as usize];
+        while j < self.strings.str_start[(s + 1) as usize] {
+            self.print_char(self.strings.str_pool[j as usize] as i32);
+            j += 1;
+        }
+    }
+
+    /// Prints string `s`.
+    ///
+    /// Control sequence names, file names, and strings constructed with
+    /// `\string` might contain `ASCII_code` values that can’t
+    /// be printed using [`print_char`]. Therefore we use `slow_print` for them:
+    ///
+    /// §66
+    ///
+    /// [`print_char`]: crate::Tex::print_char
+    pub fn slow_print(&mut self, mut s: i32) {
+        let mut j: i32 = 0;
+        if s >= self.strings.str_ptr || s < 256 {
+            self.print(s);
+        } else {
+            j = self.strings.str_start[s as usize];
+            while j < self.strings.str_start[(s + 1) as usize] {
+                self.print(self.strings.str_pool[j as usize] as i32);
+                j += 1;
+            }
+        };
+    }
+
+    /// Prints string `s` at beginning of line.
+    ///
+    /// The procedure `print_nl` is like [`print`], but it makes sure that the
+    /// string appears at the beginning of a new line.
+    ///
+    /// §68
+    ///
+    /// [`print`]: crate::Tex::print
+    pub fn print_nl(&mut self, mut s: i32) {
+        if self.printer.term_offset > 0 && odd(self.printer.selector)
+            || self.printer.file_offset > 0 && self.printer.selector >= LOG_ONLY
+        {
+            self.printer.print_ln();
+        }
+        self.print(s);
+    }
+
+    /// Prints escape character, then `s`.
+    ///
+    /// The procedure `print_esc` prints a string that is preceded by
+    /// the user’s escape character (which is usually a backslash).
+    ///
+    /// §69
+    pub fn print_esc(&mut self, mut s: i32) {
+        let mut c: i32 = 0;
+        c = self.equivalents.escape_char();
+        if c >= 0 {
+            if c < 256 {
+                self.print(c);
+            }
+        }
+        self.slow_print(s);
+    }
+
+    /// Prints `dig[k-1]``…``dig[0]`.
+    ///
+    /// An array of digits in the range `0..15` is printed by `print_the_digs`.
+    ///
+    /// §70
+    pub fn print_the_digs(&mut self, mut k: i32) {
+        while k > 0 {
+            k -= 1;
+            if (self.printer.dig[k as usize] as i32) < 10 {
+                self.print_char(48 + self.printer.dig[k as usize] as i32);
+            } else {
+                self.print_char(55 + self.printer.dig[k as usize] as i32);
+            };
+        }
+    }
+
+    /// Prints an integer in decimal form.
+    ///
+    /// The following procedure, which prints out the decimal representation of a
+    /// given integer `n`, has been written carefully so that it works properly
+    /// if `n=0` or if `(-n)` would cause overflow. It does not apply `mod` or `div`
+    /// to negative arguments, since such operations are not implemented consistently
+    /// by all Pascal compilers.
+    ///
+    /// §71
+    pub fn print_int(&mut self, mut n: i32) {
+        let mut k: i32 = 0;
+        let mut m: i32 = 0;
+        k = 0;
+        if n < 0 {
+            self.print_char(45);
+            if n > -100000000 {
+                n = -n;
+            } else {
+                m = -1 - n;
+                n = m / 10;
+                m = m % 10 + 1;
+                k = 1;
+                if m < 10 {
+                    self.printer.dig[0] = m as u8;
+                } else {
+                    self.printer.dig[0] = 0;
+                    n += 1;
+                };
+            };
+        }
+        loop {
+            self.printer.dig[k as usize] = (n % 10) as u8;
+            n = n / 10;
+            k += 1;
+            if n == 0 {
+                break;
+            }
+        };
+        self.print_the_digs(k);
+    }
+
+    /// Prints two least significant digits.
+    ///
+    /// Here is a trivial procedure to print two digits; it is usually called with
+    /// a parameter in the range `0<=n<=99`.
+    ///
+    /// §72
+    pub fn print_two(&mut self, mut n: i32) {
+        n = (n).abs() % 100;
+        self.print_char(48 + n / 10);
+        self.print_char(48 + n % 10);
+    }
+
+    /// Prints a positive integer in hexadecimal form.
+    ///
+    /// Hexadecimal printing of nonnegative integers is accomplished by `print_hex`.
+    ///
+    /// §73
+    pub fn print_hex(&mut self, mut n: i32) {
+        let mut k: i32 = 0;
+        k = 0;
+        self.print_char(34);
+        loop {
+            self.printer.dig[k as usize] = (n % 16) as u8;
+            n = n / 16;
+            k += 1;
+            if n == 0 {
+                break;
+            }
+        };
+        self.print_the_digs(k);
+    }
+
+    /// Roman numerals are produced by the `print_roman_int` routine.  Readers
+    /// who like puzzles might enjoy trying to figure out how this tricky code
+    /// works; therefore no explanation will be given. Notice that 1990 yields
+    /// `mcmxc`, not `mxm`.
+    ///
+    /// §75
+    pub fn print_roman_int(&mut self, mut n: i32) {
+        let mut j: i32 = 0;
+        let mut k: i32 = 0;
+        let mut u: i32 = 0;
+        let mut v: i32 = 0;
+        j = self.strings.str_start[262];
+        v = 1000;
+        loop {
+            while n >= v {
+                self.print_char(self.strings.str_pool[j as usize] as i32);
+                n -= v;
+            }
+            if n <= 0 {
+                return;
+            }
+            k = j + 2;
+            u = v / (self.strings.str_pool[(k - 1) as usize] as i32 - 48);
+            if self.strings.str_pool[(k - 1) as usize] as i32 == 50 {
+                k += 2;
+                u = u / (self.strings.str_pool[(k - 1) as usize] as i32 - 48);
+            }
+            if n + u >= v {
+                self.print_char(self.strings.str_pool[k as usize] as i32);
+                n += u;
+            } else {
+                j += 2;
+                v = v / (self.strings.str_pool[(j - 1) as usize] as i32 - 48);
+            };
+        };
+    }
+
+    /// Prints a yet-unmade string.
+    ///
+    /// The [`print`] subroutine will not print a string that is still being
+    /// created. The following procedure will.
+    ///
+    /// §76
+    ///
+    /// [`print`]: crate::Tex::print
+    pub fn print_current_string(&mut self) {
+        let mut j: i32 = 0;
+        j = self.strings.str_start[self.strings.str_ptr as usize];
+        while j < self.strings.pool_ptr {
+            self.print_char(self.strings.str_pool[j as usize] as i32);
+            j += 1;
+        }
+    }
+
+    /// Gets a line from the terminal.
+    ///
+    /// Here is a procedure that asks the user to type a line of input,
+    /// assuming that the [`selector`] setting is either [`term_only`] or [`term_and_log`].
+    /// The input is placed into locations [`first`] through `last-1` of the
+    /// [`buffer`] array, and echoed on the transcript file if appropriate.
+    ///
+    /// This procedure is never called when `interaction<scroll_mode`.
+    ///
+    /// §77
+    ///
+    /// [`buffer`]: field@crate::input::Input::buffer
+    /// [`first`]: field@crate::input::Input::first
+    /// [`selector`]: field@crate::print::Printer::selector
+    /// [`term_and_log`]: crate::print::TERM_AND_LOG
+    /// [`term_only`]: crate::print::TERM_ONLY
+    pub fn term_input(&mut self) {
+        let mut k: i32 = 0;
+        self.printer.term_out.flush();
+        if !{
+            let mut t0 = take(&mut self.input.term_in);
+            let r1 = self.input_ln(&mut t0, true);
+            self.input.term_in = t0;
+            r1
+        } {
+            self.fatal_error(263);
+        }
+        self.printer.term_offset = 0;
+        self.printer.selector -= 1;
+        if self.input.last != self.input.first {
+            for i2 in self.input.first..=self.input.last - 1 {
+                k = i2;
+                self.print(self.input.buffer[k as usize] as i32);
+            }
+        }
+        self.printer.print_ln();
+        self.printer.selector += 1;
+    }
+}

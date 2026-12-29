@@ -11,14 +11,14 @@ module(
 bazel_dep(name = "platforms", version = "0.0.10")
 bazel_dep(name = "bazel_skylib", version = "1.7.1")
 bazel_dep(name = "rules_cc", version = "0.0.9")
-bazel_dep(name = "rules_lean", version = "0.7.2")
+bazel_dep(name = "rules_lean", version = "0.7.4")
 
 # rules_lang is the public packaging of Polyglot, whose source is private. Its
 # atlas of compiled Lean modules has the translator from WEB to Rust (`Web`,
 # `PascalH`, `Polyglot.Rust.Builders`), and `c_to_rust` is the translator from C
-# and C++ to Rust. The Lean toolchain is pinned to v4.30.0-rc2 to match the
+# and C++ to Rust. The Lean toolchain is pinned to v4.36.0 to match the
 # atlas, because oleans only load in the version that wrote them.
-bazel_dep(name = "rules_lang", version = "0.8.1")
+bazel_dep(name = "rules_lang", version = "0.9.0")
 
 # rules_rust builds the translated programs, and `json_to_rust`, which prints the
 # Rust syntax trees that the translator writes.

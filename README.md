@@ -73,8 +73,9 @@ half times when it compresses several megabytes.
 
 ## Limits
 
-- The Rust is faithful, not idiomatic. It has the shape of Pascal and C, with their
-  names and their global variables as fields of one structure.
+- The Rust is faithful, not yet idiomatic. It has the shape of Pascal and C, with their
+  names and their global variables as fields of one structure. Knuth's macros and his
+  commentary are in it, as methods and as documentation.
 - METAFONT is translated and starts, but Knuth's TRAP test has not been run on it.
 - `texmf.cnf` is not read. Directories come from `TEXINPUTS`, `TEXFONTS` and
   similar variables, and the date is in UTC.

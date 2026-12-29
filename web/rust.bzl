@@ -11,7 +11,8 @@ web_rust_binary(
 ```
 
 The crate is one file: `prelude.rs`, the translated program, then `main`, which
-connects the program's files to the command line.
+connects the program's files to the command line. `<name>_pieces` is the list of
+these files, of which //rust/export makes a crate that is easier to read.
 
 The program is optimized whatever the compilation mode. Without that TeX is
 many times slower, and with TeX Live's sizes it would spend two seconds
@@ -22,6 +23,7 @@ dimensions (tex.web, section 104), so a document can depend on it.
 """
 
 load("@rules_rust//rust:defs.bzl", "rust_binary")
+load("//rust/export:defs.bzl", "rust_pieces")
 
 def web_rust_binary(name, json, main, srcs = [], **kwargs):
     """Builds a translated WEB program.
@@ -33,18 +35,24 @@ def web_rust_binary(name, json, main, srcs = [], **kwargs):
       srcs: more Rust files to put before `main`.
       **kwargs: passed to `rust_binary`.
     """
-    prelude = "//rust/programs:prelude.rs"
-    tail = " ".join(["$(execpath {})".format(f) for f in srcs + [main]])
+    native.genrule(
+        name = name + "_program",
+        srcs = [json],
+        outs = [name + "_program.rs"],
+        cmd = "$(execpath //rust/json_to_rust) $< > $@",
+        tools = ["//rust/json_to_rust"],
+    )
+    pieces = ["//rust/programs:prelude.rs", name + "_program.rs"] + srcs + [main]
+    rust_pieces(
+        name = name + "_pieces",
+        srcs = pieces,
+        program = name,
+    )
     native.genrule(
         name = name + "_rs",
-        srcs = [json, prelude, main] + srcs,
+        srcs = pieces,
         outs = [name + "_crate.rs"],
-        cmd = "(cat $(execpath {prelude}) && $(execpath //rust/json_to_rust) $(execpath {json}) && cat {tail}) > $@".format(
-            prelude = prelude,
-            json = json,
-            tail = tail,
-        ),
-        tools = ["//rust/json_to_rust"],
+        cmd = "cat {} > $@".format(" ".join(["$(execpath {})".format(f) for f in pieces])),
     )
     rust_binary(
         name = name,

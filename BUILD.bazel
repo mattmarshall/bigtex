@@ -1,0 +1,7 @@
+# //rust/export puts these beside the generated Rust.
+exports_files([
+    "LICENSE",
+    "LICENSES/libmd5.txt",
+    "LICENSES/libpng.txt",
+    "LICENSES/zlib.txt",
+])

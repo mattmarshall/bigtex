@@ -101,10 +101,17 @@ export function lower({ units, reader, inputs }) {
     calls.push("fn " + name + "(" + ["&mut self", ...params].join(", ") + ")" + (returns ? " -> " + returns : "") + " {\n    " + converted + "\n}");
   }
 
+  // One block for each C file. The lines `// File:` are where //rust/export divides the text into files.
+  const byUnit = new Map();
+  for (const { unit, code } of lowered.functions) byUnit.set(unit, [...byUnit.get(unit) ?? [], code]);
+
   return [[
     "// The C and C++ of TeX Live's pdfTeX, with what they use of xpdf, libpng, zlib", "// and libmd5, as Rust, by //rust/texlive_c:pdftex_c.", "",
-    lowered.texts, "", lowered.records, reader.state("CState", { ...lowered.globals, start: lowered.globals.start.map(line => line.replaceAll("self.external.c.", "self.")) }), "", lowered.dispatchers, "",
-    "impl Tex {", lowered.functions.map(({ code }) => reader.indent([code])).join("\n\n"), "}", "",
+    "// File: texts.rs", "", lowered.texts, "", "// File: records.rs", "", lowered.records, "", "// File: state.rs", "",
+    reader.state("CState", { ...lowered.globals, start: lowered.globals.start.map(line => line.replaceAll("self.external.c.", "self.")) }), "",
+    "// File: dispatch.rs", "", lowered.dispatchers, "",
+    ...[...byUnit].flatMap(([unit, codes]) => ["// File: " + unit + ".rs", "", "impl Tex {", codes.map(code => reader.indent([code])).join("\n\n"), "}", ""]),
+    "// File: externals.rs", "",
     "/// The routines of the trait `External` that are in C.", "macro_rules! c_externals {", "    () => {",
     calls.map(code => reader.indent([reader.indent([code])])).join("\n\n"), "    };", "}", "",
   ].join("\n"), reader.runtime];

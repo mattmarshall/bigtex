@@ -26,6 +26,43 @@ jobs:
           disk-cache: ${{ github.workflow }}
           repository-cache: true
       - run: bazel test //... --lockfile_mode=error --test_output=errors
+      - name: write the generated Rust as a Cargo workspace
+        run: |
+          bazel build //rust/export:workspace --lockfile_mode=error
+          cp -rL bazel-bin/rust/export/workspace "$RUNNER_TEMP/rust"
+          chmod -R u+w "$RUNNER_TEMP/rust"
+      - name: check it with cargo
+        run: |
+          CARGO_TARGET_DIR="$RUNNER_TEMP/target" cargo check --manifest-path "$RUNNER_TEMP/rust/Cargo.toml"
+          rm "$RUNNER_TEMP/rust/Cargo.lock"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust
+          path: ${{ runner.temp }}/rust
+          include-hidden-files: true
+          if-no-files-found: error
+
+  rust-branch:
+    name: commit the generated Rust to rust/v...
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, buildifier]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # The only job that may write to the repository.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rust
+          path: ${{ runner.temp }}/rust
+      - run: rust/export/publish.sh "$RUNNER_TEMP/rust" origin
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
 
   buildifier:
     name: buildifier lint

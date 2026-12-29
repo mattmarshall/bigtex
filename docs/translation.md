@@ -48,6 +48,12 @@ What the translation does:
   for the macros that stand for a variable or a value. The rest, such as
   `char_width(f)(i)`, are expanded as TANGLE does it. The translator also reads
   the program with every macro expanded, and stops if the two differ.
+- **Knuth's commentary is the documentation.** The text of a section of
+  `tex.web` stands on the first routine that the section declares, or on its part of
+  the program, and a comment on the routine, field or constant that it follows; each
+  ends with its section number, such as §123. Each of the 55 parts is a module, such
+  as `part_09_dynamic_memory_allocation`. TeX that Markdown cannot show, such as an
+  alignment, stays as it is in a code block.
 - **`memory_word` is bytes.** A record with variants becomes a byte array with
   an accessor pair for each field, so reading a word one way after writing it
   another is defined. Format files do not depend on the machine.

@@ -77,9 +77,9 @@ theorem flattenBody_parseBody (ts : List Tok) : flattenBody (parseBody ts) = ts 
     | lit c => simpa [parseBody, flattenBody, flattenParts] using congrArg (Tok.lit c :: ·) ih
     | esc c =>
       by_cases hc : isPartIntro c
-      · simp only [parseBody, hc, if_true, flattenBody, flattenParts, Part.toToks]
-        simpa using congrArg (Tok.esc c :: ·) ih
-      · simp only [parseBody, hc, if_false, flattenBody, flattenParts]
-        simpa using congrArg (Tok.esc c :: ·) ih
+      · simp only [parseBody, hc, ↓reduceIte, flattenBody, flattenParts, Part.toToks]
+        simpa [flattenBody] using congrArg (Tok.esc c :: ·) ih
+      · simp only [parseBody, hc, flattenBody]
+        simpa [flattenBody] using congrArg (Tok.esc c :: ·) ih
 
 end Literate

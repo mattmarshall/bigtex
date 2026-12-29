@@ -100,10 +100,10 @@ theorem flatten_parse (ts : List Tok) : flatten (parse ts) = ts := by
     | lit c => simpa [parse, parseStep, flatten, flattenSections] using congrArg (Tok.lit c :: ·) ih
     | esc c =>
       by_cases hc : isStart c
-      · simp only [parse, parseStep, hc, if_true, flatten, flattenSections, Section.toToks]
-        simpa using congrArg (Tok.esc c :: ·) ih
+      · simp only [parse, parseStep, hc, ↓reduceIte, flatten, flattenSections, Section.toToks]
+        simpa [flatten] using congrArg (Tok.esc c :: ·) ih
       · simp only [parse, parseStep, hc, flatten]
-        simpa using congrArg (Tok.esc c :: ·) ih
+        simpa [flatten] using congrArg (Tok.esc c :: ·) ih
 
 /-- Whole-string round-trip: parse the lexed tokens, flatten, print. -/
 theorem print_flatten_parse_lex (s : String) :

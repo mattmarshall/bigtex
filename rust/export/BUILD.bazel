@@ -1,0 +1,57 @@
+"""The generated Rust, for people to read.
+
+    bazel build //rust/export:workspace
+
+makes a Cargo workspace in bazel-bin/rust/export/workspace, with a file for each part of
+a WEB program and for each C file. CI puts it on the branch rust/vVERSION
+with publish.sh.
+"""
+
+load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
+load(":defs.bzl", "rust_workspace")
+
+package(default_visibility = ["//visibility:public"])
+
+rust_binary(
+    name = "export",
+    srcs = ["main.rs"],
+    edition = "2021",
+)
+
+rust_test(
+    name = "export_test",
+    crate = ":export",
+)
+
+rust_workspace(
+    name = "workspace",
+    files = {
+        "README.md": "README.md",
+        "//:LICENSE": "LICENSE",
+        "//:LICENSES/libmd5.txt": "LICENSES/libmd5.txt",
+        "//:LICENSES/libpng.txt": "LICENSES/libpng.txt",
+        "//:LICENSES/zlib.txt": "LICENSES/zlib.txt",
+        "//rust/pascal_rt:Cargo.toml": "pascal_rt/Cargo.toml",
+        "//rust/pascal_rt:src/file.rs": "pascal_rt/src/file.rs",
+        "//rust/pascal_rt:src/jump.rs": "pascal_rt/src/jump.rs",
+        "//rust/pascal_rt:src/lib.rs": "pascal_rt/src/lib.rs",
+        "//rust/pascal_rt:src/record.rs": "pascal_rt/src/record.rs",
+    },
+    # The programs for use, without the versions of them that only tests need. `etex` is
+    # not here because etex.ch may be copied only unchanged; all of e-TeX is in pdfTeX,
+    # which is under the GPL.
+    programs = [
+        "//rust/programs:{}_pieces".format(name)
+        for name in [
+            "tex",
+            "pdftex",
+            "mf",
+            "tangle",
+            "weave",
+            "pltotf",
+            "tftopl",
+            "dvitype",
+        ]
+    ],
+    version = module_version(),
+)

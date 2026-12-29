@@ -10,7 +10,7 @@ import fs from "node:fs";
 export function lower({ units, reader, inputs }) {
   const read = name => fs.readFileSync(inputs[name], "utf8");
   // The string pool is one very long line that nothing here needs.
-  const tex = read("tex").replace(/^pub const POOL:.*$/m, "");
+  const tex = read("tex").replace(/^ *pub const POOL:.*$/m, "");
   const externals = read("externals");
   const byHand = ["clock", "search", "regex"].map(read).join("\n") + externals;
   const [helpers, externalTrait] = externals.split("impl External for Tex {");
@@ -24,13 +24,13 @@ export function lower({ units, reader, inputs }) {
     const array = /^Box<\[(.*)\]>$|^\[(.*); .*\]$/.exec(type);
     variables[web2c(name)] = { place: "self." + name, type: array ? array[1] ?? array[2] : type, array: !!array };
   }
-  for (const [, name, params, returns] of tex.matchAll(/^    pub fn (\w+)\(&mut self(?:, )?(.*?)\)(?: -> (.*?))? \{$/gm)) {
+  for (const [, name, params, returns] of tex.matchAll(/^ +pub fn (\w+)\(&mut self(?:, )?(.*?)\)(?: -> (.*?))? \{$/gm)) {
     const types = params ? params.split(/, (?=(?:mut )?\w+: )/).map(param => param.split(": ")[1]) : [];
     functions[web2c(name)] = functions["z" + web2c(name)] = { call: "self." + name, params: types, returns };
   }
 
   // Variables that are not in pdftex.web, or that the C sees otherwise.
-  const constants = Object.fromEntries([...tex.matchAll(/^pub const (\w+): (\w+) = /gm)].map(([, name, type]) => [name, type]));
+  const constants = Object.fromEntries([...tex.matchAll(/^ *pub const (\w+): (\w+) = /gm)].map(([, name, type]) => [name, type]));
   Object.assign(variables.nameoffile, { origin: 1, copy: "self.name_of_file_copy()" });
   Object.assign(variables.objtab, { fields: { int0: "i32", int1: "i32", int2: "i32", int3: "i32", int4: "i32" } });
   Object.assign(variables, {
@@ -73,7 +73,7 @@ export function lower({ units, reader, inputs }) {
     library: new Set([...reader.library].filter(name => !own.includes(name))),
     // These have a part that pdftex_externals.rs does itself.
     skip: new Set([...own, "writestreamlength", "allocvffnts"]),
-    taken: new Set([...(tex + byHand).matchAll(/^    (?:pub )?fn (\w+)/gm)].map(([, name]) => name)),
+    taken: new Set([...(tex + byHand).matchAll(/^ +(?:pub )?fn (\w+)/gm)].map(([, name]) => name)),
     outside: { variables, functions },
     texts: [...externals.matchAll(/c!\(b"(.*?)"\)/g)].map(([, text]) => Buffer.from(text)),
   });
@@ -101,10 +101,17 @@ export function lower({ units, reader, inputs }) {
     calls.push("fn " + name + "(" + ["&mut self", ...params].join(", ") + ")" + (returns ? " -> " + returns : "") + " {\n    " + converted + "\n}");
   }
 
+  // One block for each C file. The lines `// File:` are where //rust/export divides the text into files.
+  const byUnit = new Map();
+  for (const { unit, code } of lowered.functions) byUnit.set(unit, [...byUnit.get(unit) ?? [], code]);
+
   return [[
     "// The C and C++ of TeX Live's pdfTeX, with what they use of xpdf, libpng, zlib", "// and libmd5, as Rust, by //rust/texlive_c:pdftex_c.", "",
-    lowered.texts, "", lowered.records, reader.state("CState", { ...lowered.globals, start: lowered.globals.start.map(line => line.replaceAll("self.external.c.", "self.")) }), "", lowered.dispatchers, "",
-    "impl Tex {", lowered.functions.map(({ code }) => reader.indent([code])).join("\n\n"), "}", "",
+    "// File: texts.rs", "", lowered.texts, "", "// File: records.rs", "", lowered.records, "", "// File: state.rs", "",
+    reader.state("CState", { ...lowered.globals, start: lowered.globals.start.map(line => line.replaceAll("self.external.c.", "self.")) }), "",
+    "// File: dispatch.rs", "", lowered.dispatchers, "",
+    ...[...byUnit].flatMap(([unit, codes]) => ["// File: " + unit + ".rs", "", "impl Tex {", codes.map(code => reader.indent([code])).join("\n\n"), "}", ""]),
+    "// File: externals.rs", "",
     "/// The routines of the trait `External` that are in C.", "macro_rules! c_externals {", "    () => {",
     calls.map(code => reader.indent([reader.indent([code])])).join("\n\n"), "    };", "}", "",
   ].join("\n"), reader.runtime];

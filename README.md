@@ -51,6 +51,11 @@ one `struct Tex`, a method for each routine  ◄──►  2,016 functions, meth
 
 [docs/translation.md](docs/translation.md) has the details, program by program.
 
+**To read the Rust**, look at the branch
+[`rust/v0.0.1`](https://github.com/mattmarshall/bigtex/tree/rust/v0.0.1). It has nothing but
+the generated code, as a Cargo workspace with a file for each part of Knuth's programs and
+for each C file. CI commits to it when a change on `main` changes the code.
+
 ## How it is checked
 
 Every test compares files byte for byte. Where a difference from the original is
@@ -73,8 +78,9 @@ half times when it compresses several megabytes.
 
 ## Limits
 
-- The Rust is faithful, not idiomatic. It has the shape of Pascal and C, with their
-  names and their global variables as fields of one structure.
+- The Rust is faithful, not yet idiomatic. It has the shape of Pascal and C, with their
+  names and their global variables as fields of one structure. Knuth's macros and his
+  commentary are in it, as methods and as documentation.
 - METAFONT is translated and starts, but Knuth's TRAP test has not been run on it.
 - `texmf.cnf` is not read. Directories come from `TEXINPUTS`, `TEXFONTS` and
   similar variables, and the date is in UTC.
@@ -90,6 +96,7 @@ half times when it compresses several megabytes.
 | `rust/programs` | The programs, and what is written by hand for them |
 | `rust/texlive_c` | The translation of pdfTeX's C and C++ |
 | `rust/pascal_rt` | The runtime library of the translated Pascal |
+| `rust/export` | What makes the branch `rust/v0.0.1` of the generated Rust |
 | `lean/` | The calls of the translator, and a [model of WEB and CWEB](docs/literate.md) with proofs that parsing loses nothing |
 | `cweb/`, `web/` | CWEB built by Bazel, and rules that tangle WEB and CWEB files |
 

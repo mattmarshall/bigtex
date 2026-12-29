@@ -20,4 +20,5 @@ The build fetches more, also unchanged: Knuth's programs, e-TeX's change file,
 LaTeX, and the C and C++ of pdfTeX, libpng, zlib, libmd5 and xpdf. The `pdftex`
 program has all of that C in it. xpdf 4.04 may be used under version 2 or
 version 3 of the GPL and no other, so the same holds for a `pdftex` that you
-pass on.
+pass on. The notices of [libpng](LICENSES/libpng.txt), [zlib](LICENSES/zlib.txt) and
+[libmd5](LICENSES/libmd5.txt) go with it.

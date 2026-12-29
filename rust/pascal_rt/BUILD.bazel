@@ -4,6 +4,12 @@ as bytes, and jumps out of a routine. Safe Rust, no dependencies.
 
 load("@rules_rust//rust:defs.bzl", "rust_library")
 
+# //rust/export copies the crate.
+exports_files(
+    ["Cargo.toml"] + glob(["src/*.rs"]),
+    visibility = ["//rust/export:__pkg__"],
+)
+
 rust_library(
     name = "pascal_rt",
     srcs = glob(["src/*.rs"]),

@@ -1,13 +1,10 @@
 //! Writes the translated programs as a Cargo workspace that people can read.
 //!
 //! ```text
-//! export OUT VERSION [--file FROM TO]... [--program NAME PIECE...]...
+//! export OUT VERSION [--file FROM TO]... [--crate NAME DIR]...
 //! ```
 //!
-//! `//web:rust.bzl` joins the pieces of a program to one file, which is too long for
-//! GitHub to show. Here each piece is a file of the crate, each part of the WEB program,
-//! which is a module, is one too, and so is what follows a line `// File: NAME` in a
-//! piece. The text itself does not change, except for the indentation of the modules.
+//! DIR is what //rust/regroup makes of a program: its files, without a manifest.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,8 +24,8 @@ fn main() -> Result<()> {
         }
         match (option.as_str(), values.as_slice()) {
             ("--file", [from, to]) => write(&out.join(to), &fs::read_to_string(from)?)?,
-            ("--program", [name, pieces @ ..]) if pieces.len() > 2 => {
-                program(&out.join(name), pieces)?;
+            ("--crate", [name, dir]) => {
+                copy(Path::new(dir), &out.join(name))?;
                 write(&out.join(name).join("Cargo.toml"), &manifest(name, &version))?;
                 members.push(name.clone());
             }
@@ -44,75 +41,19 @@ fn write(path: &Path, text: &str) -> Result<()> {
     Ok(fs::write(path, text)?)
 }
 
-/// The crate of one program. Its pieces are in the order in which Rust must read them,
-/// because some define macros that later ones use; the last has `main`.
-fn program(crate_dir: &Path, pieces: &[String]) -> Result<()> {
-    let src = crate_dir.join("src");
-    let mut root = String::new();
-    for (i, piece) in pieces.iter().enumerate() {
-        let text = fs::read_to_string(piece)?;
-        let path = Path::new(piece);
-        // The prelude, the translated program and `main` make the root of the crate.
-        if i < 2 || i + 1 == pieces.len() {
-            let (rest, modules) = take_modules(&text)?;
-            for (name, body) in modules {
-                write(&src.join(name + ".rs"), &body)?;
-            }
-            root += &rest;
-            continue;
-        }
-        let (head, files) = divide(&text);
-        if files.is_empty() {
-            let name = path.file_name().and_then(|name| name.to_str()).ok_or("a piece needs a name")?;
-            write(&src.join(name), &text)?;
-            root += &format!("include!(\"{name}\");\n");
+/// Copies the files of a directory, and those of the directories in it.
+fn copy(from: &Path, to: &Path) -> Result<()> {
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let to = to.join(entry.file_name());
+        // `metadata` follows the links that Bazel may put in place of files.
+        if fs::metadata(entry.path())?.is_dir() {
+            copy(&entry.path(), &to)?;
         } else {
-            let dir = path.file_stem().and_then(|name| name.to_str()).ok_or("a piece needs a name")?;
-            root += &format!("\n{}\n", head.trim());
-            for (name, body) in files {
-                write(&src.join(dir).join(name), &body)?;
-                root += &format!("include!(\"{dir}/{name}\");\n");
-            }
+            write(&to, &fs::read_to_string(entry.path())?)?;
         }
     }
-    write(&src.join("main.rs"), &root)
-}
-
-/// Takes the bodies of the modules out of a file that prettyplease printed, which ends
-/// each at the first line that is only `}`.
-fn take_modules(text: &str) -> Result<(String, Vec<(String, String)>)> {
-    let (mut rest, mut modules) = (String::new(), vec![]);
-    let mut lines = text.lines();
-    while let Some(line) = lines.next() {
-        let name = line.strip_prefix("pub mod ").and_then(|line| line.strip_suffix(" {"));
-        let Some(name) = name else {
-            rest += line;
-            rest.push('\n');
-            continue;
-        };
-        rest += &format!("pub mod {name};\n");
-        let mut body = String::new();
-        loop {
-            match lines.next() {
-                Some("}") => break,
-                Some(line) => {
-                    body += line.strip_prefix("    ").unwrap_or(line);
-                    body.push('\n');
-                }
-                None => return Err(format!("module {name} has no end").into()),
-            }
-        }
-        modules.push((name.to_string(), body));
-    }
-    Ok((rest, modules))
-}
-
-/// What stands before the first line `// File: NAME`, and what follows each.
-fn divide(text: &str) -> (&str, Vec<(&str, String)>) {
-    let mut parts = text.split("\n// File: ");
-    let head = parts.next().unwrap_or("");
-    let files = parts.filter_map(|part| part.split_once('\n'));
-    (head, files.map(|(name, body)| (name, body.trim().to_string() + "\n")).collect())
+    Ok(())
 }
 
 fn manifest(name: &str, version: &str) -> String {
@@ -140,20 +81,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_module_becomes_a_file() {
-        let text = "use a::*;\npub mod part_01 {\n    //! Part 1\n    use super::*;\n    impl T {\n        fn f() {\n        }\n    }\n}\nconst B: u8 = 1;\n";
-        let (rest, modules) = take_modules(text).unwrap();
-        assert_eq!(rest, "use a::*;\npub mod part_01;\nconst B: u8 = 1;\n");
-        let body = "//! Part 1\nuse super::*;\nimpl T {\n    fn f() {\n    }\n}\n";
-        assert_eq!(modules, [("part_01".to_string(), body.to_string())]);
-        assert!(take_modules("pub mod part_01 {\n    fn f() {}\n").is_err());
+    fn a_crate_is_copied_with_its_modules() {
+        let scratch = std::env::temp_dir().join(format!("export-test-{}", std::process::id()));
+        write(&scratch.join("a/src/lib.rs"), "pub mod b;\n").unwrap();
+        write(&scratch.join("a/src/b/c.rs"), "fn c() {}\n").unwrap();
+        copy(&scratch.join("a"), &scratch.join("out/tex")).unwrap();
+        assert_eq!(fs::read_to_string(scratch.join("out/tex/src/lib.rs")).unwrap(), "pub mod b;\n");
+        assert_eq!(fs::read_to_string(scratch.join("out/tex/src/b/c.rs")).unwrap(), "fn c() {}\n");
+        fs::remove_dir_all(scratch).unwrap();
     }
 
     #[test]
-    fn a_piece_is_divided_at_its_file_lines() {
-        let (head, files) = divide("// C\n\n// File: a.rs\n\nfn a() {}\n\n// File: b.rs\n\nfn b() {}\n");
-        assert_eq!(head, "// C\n");
-        assert_eq!(files, [("a.rs", "fn a() {}\n".to_string()), ("b.rs", "fn b() {}\n".to_string())]);
-        assert!(divide("fn a() {}\n").1.is_empty());
+    fn pdftex_has_the_terms_of_xpdf() {
+        assert!(manifest("pdftex", "1.2.3").contains("version = \"1.2.3\""));
+        assert!(manifest("pdftex", "1.2.3").contains("license = \"GPL-2.0-only OR GPL-3.0-only\""));
+        assert!(manifest("tex", "1.2.3").contains("license = \"GPL-2.0-or-later\""));
     }
 }

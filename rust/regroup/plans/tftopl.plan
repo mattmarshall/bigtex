@@ -1,0 +1,26 @@
+# TFtoPL: tftopl.web by topic. See tex.plan.
+about TFtoPL in Rust, translated from Knuth's `tftopl.web` and grouped by topic.
+program Tftopl
+
+mod args | The command line
+  file args.rs
+mod config | The sizes of TFtoPL's arrays
+  parts 1
+mod format | The TFM file, and the property list
+  parts 2
+  state files Files * output
+mod metrics | The font metric data in memory
+  parts 3
+  state metrics Metrics *
+mod output | Writing the property list
+  parts 4
+  state writer Writer *
+mod characters | The characters and their ligatures and kerns
+  parts 5
+  take LabelTable
+  state characters Characters *
+mod characters::loops | Checking for ligature loops
+  parts 6
+  state loops LigatureLoops *
+mod job | The main program
+  parts 7 8 9

@@ -1,0 +1,40 @@
+# DVItype: dvitype.web by topic. See tex.plan.
+about DVItype in Rust, translated from Knuth's `dvitype.web` and grouped by topic.
+program Dvitype
+
+mod args | The command line
+  file args.rs
+mod config | The sizes of DVItype's arrays
+  parts 1
+mod chars | The character set, and its conversion to and from ASCII
+  parts 2
+  state chars Chars *
+mod dvi | The device-independent file format
+  parts 3
+mod dvi::read | Reading bytes from the DVI and TFM files
+  parts 4
+  state files Files *
+mod dvi::pages | Skipping pages
+  parts 10
+  state pages Pages *
+mod dvi::postamble | The postamble, and the backpointers
+  parts 11 12
+  state postamble Postamble *
+mod fonts | The font information
+  parts 5
+  state fonts Fonts *
+mod fonts::define | Defining fonts
+  parts 7
+  state definitions FontDefinitions *
+mod options | The questions about the output
+  parts 6
+  state options Options *
+mod output | Low-level output
+  parts 8
+  state text TextBuffer * output
+mod symbolic | The translation of a DVI file to symbolic form
+  parts 9
+  state symbolic Symbolic *
+mod job | The main program
+  parts 13 14 15
+  state job Job *

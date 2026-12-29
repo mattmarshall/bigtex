@@ -4,7 +4,7 @@ Knuth's WEB and from TeX Live's C and C++. See README.md.
 
 module(
     name = "rules_texlive",
-    version = "0.0.1",
+    version = "0.1.0",
     compatibility_level = 1,
 )
 
@@ -24,7 +24,7 @@ bazel_dep(name = "rules_lang", version = "0.9.0")
 # Rust syntax trees that the translator writes.
 bazel_dep(name = "rules_rust", version = "0.70.0")
 
-# crate_universe for `json_to_rust`'s deps (syn, syn-serde, serde,
+# crate_universe for the deps of `json_to_rust` and `regroup` (syn, syn-serde, serde,
 # serde_json with `unbounded_depth`, serde_stacker, prettyplease).
 # isolate=True so we don't collide with consumer-side `crates`
 # universes.
@@ -66,6 +66,8 @@ crate.spec(
     version = "0.2",
 )
 crate.spec(
+    # `regroup` edits files by the places of what it finds in them.
+    features = ["span-locations"],
     package = "proc-macro2",
     version = "1",
 )

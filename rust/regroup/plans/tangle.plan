@@ -1,0 +1,53 @@
+# TANGLE: tangle.web by topic. See tex.plan.
+about TANGLE in Rust, translated from Knuth's `tangle.web` and grouped by topic.
+program Tangle
+
+mod args | The command line
+  file args.rs
+mod config | The sizes of TANGLE's arrays
+  parts 1
+mod chars | The character set, and its conversion to and from ASCII
+  parts 2
+  state chars Chars *
+mod files | The files, and reading them by lines
+  parts 3
+  state files Files * output
+mod errors | Error messages, and how the run went
+  parts 4
+  state errors ErrorState * history
+mod names | The table of names
+  parts 5
+  state names Names * equiv
+mod names::identifiers | Searching for identifiers
+  parts 6
+  state identifiers Identifiers *
+mod names::modules | Searching for module names
+  parts 7
+  state module_names ModuleNames *
+mod tokens | Tokens and replacement texts
+  parts 8
+  state tokens Tokens * tok_mem tok_start text_link text_ptr tok_ptr z
+mod output | Producing the Pascal program
+  parts 10 11
+  state output Output *
+mod output::stack | The stacks for output
+  parts 9
+  take OutputState
+  state stacks Stacks *
+mod input | Reading the WEB file and the change file
+  parts 12
+  state input Input *
+mod input::lexer | Getting the next token
+  parts 13
+  state lexer Lexer *
+mod input::numeric | Scanning a numeric definition
+  parts 14
+  state numeric Numeric *
+mod input::macros | Scanning a macro definition
+  parts 15
+  state macros Macros *
+mod input::module | Scanning a module
+  parts 16
+  state modules Modules *
+mod job | The main program
+  parts 17 18 19 20

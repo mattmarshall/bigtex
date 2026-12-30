@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "pascal_rt",
+    "tex",
+    "pdftex",
+    "mf",
+    "tangle",
+    "weave",
+    "pltotf",
+    "tftopl",
+    "dvitype",
+]
+
+# Arithmetic wraps around on overflow, as it does in TeX Live's C, and a document can
+# depend on it. Without optimization TeX takes seconds to clear its tables.
+[profile.dev]
+opt-level = 1
+overflow-checks = false
+
+[profile.release]
+opt-level = 3
+overflow-checks = false

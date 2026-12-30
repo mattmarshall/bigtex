@@ -1,0 +1,911 @@
+//! Expanding the next token: macros, marks and `\csname`.
+//!
+//! Methods of [`Tex`]:
+//!
+//! - [`macro_call`](crate::Tex::macro_call): Invokes a user-defined control sequence.
+//! - [`insert_relax`](crate::Tex::insert_relax): Sometimes the expansion looks too far ahead, so we want to insert a harmless `\relax` into the user’s input.
+//! - [`expand`](crate::Tex::expand): ~~~text Only a dozen or so command codes |>max_command| can possibly be returned by |get_next|; in increasing order, they are |undefined_cs|, |expand_after|, |no_expand|, |input|, |if_test|, |fi_or_else|, |cs_name|, |convert|, |the|, |top_bot_mark|, |call|, |long_call|, |outer_call|, |long_outer_call|, and |end_template|.{\emergencystretch=40pt\par} ~~~
+//! - [`get_x_token`](crate::Tex::get_x_token): Sets `cur_cmd`, `cur_chr`, `cur_tok`, and expands macros.
+//! - [`x_token`](crate::Tex::x_token): `get_x_token` without the initial `get_next`.
+//!
+//! # Expanding the next token
+//!
+//! Part 25 of the book, §369 to §404.
+//!
+//! ## §371
+//!
+//! It takes only a little shuffling to do what TeX calls `\expandafter`.
+//!
+//! ## §372
+//!
+//! The implementation of `\noexpand` is a bit trickier, because it is
+//! necessary to insert a special ‘[`dont_expand`]’ marker into TeX’s reading
+//! mechanism.  This special marker is processed by [`get_next`], but it does
+//! not slow down the inner loop.
+//!
+//! Since `\outer` macros might arise here, we must also
+//! clear the [`scanner_status`] temporarily.
+//!
+//! ## §374
+//!
+//! The [`expand`] procedure and some other routines that construct token
+//! lists find it convenient to use the following macros, which are valid only if
+//! the variables `p` and `q` are reserved for token-list building.
+//!
+//! ## §378
+//!
+//! An [`end_template`] command is effectively changed to an [`endv`] command
+//! by the following code. (The reason for this is discussed below; the
+//! [`frozen_end_template`] at the end of the template has passed the
+//! [`check_outer_validity`] test, so its mission of error detection has been
+//! accomplished.)
+//!
+//! ## §379
+//!
+//! The processing of `\input` involves the [`start_input`] subroutine,
+//! which will be declared later; the processing of `\endinput` is trivial.
+//!
+//! ## §385
+//!
+//! A control sequence that has been `\def`’ed by the user is expanded by
+//! TeX’s [`macro_call`] procedure.
+//!
+//! Before we get into the details of [`macro_call`], however, let’s consider the
+//! treatment of primitives like `\topmark`, since they are essentially
+//! macros without parameters. The token lists for such marks are kept in a
+//! global array of five pointers; we refer to the individual entries of this
+//! array by symbolic names [`top_mark`], etc. The value of [`top_mark`] is either
+//! `null` or a pointer to the reference count of a token list.
+//!
+//! ## §389
+//!
+//! The following code is activated when `cur_cmd=top_bot_mark` and
+//! when [`cur_chr`] is a code like [`top_mark_code`].
+//!
+//! ## §390
+//!
+//! Now let’s consider [`macro_call`] itself, which is invoked when TeX is
+//! scanning a control sequence whose [`cur_cmd`] is either [`call`], [`long_call`],
+//! [`outer_call`], or [`long_outer_call`].  The control sequence definition
+//! appears in the token list whose reference count is in location [`cur_chr`]
+//! of [`mem`].
+//!
+//! The global variable [`long_state`] will be set to [`call`] or to [`long_call`],
+//! depending on whether or not the control sequence disallows `\par`
+//! in its parameters. The [`get_next`] routine will set [`long_state`] to
+//! [`outer_call`] and emit `\par`, if a file ends or if an `\outer`
+//! control sequence occurs in the midst of an argument.
+//!
+//! ## §391
+//!
+//! The parameters, if any, must be scanned before the macro is expanded.
+//! Parameters are token lists without reference counts. They are placed on
+//! an auxiliary stack called [`pstack`] while they are being scanned, since
+//! the [`param_stack`] may be losing entries during the matching process.
+//! (Note that [`param_stack`] can’t be gaining entries, since [`macro_call`] is
+//! the only routine that puts anything onto [`param_stack`], and it
+//! is not recursive.)
+//!
+//! ## §393
+//!
+//! Before we put a new token list on the input stack, it is wise to clean off
+//! all token lists that have recently been depleted. Then a user macro that ends
+//! with a call to itself will not require unbounded stack space.
+//!
+//! ## §394
+//!
+//! At this point, the reader will find it advisable to review the explanation
+//! of token list format that was presented earlier, since many aspects of that
+//! format are of importance chiefly in the [`macro_call`] routine.
+//!
+//! The token list might begin with a string of compulsory tokens before the
+//! first [`match`] or [`end_match`]. In that case the macro name is supposed to be
+//! followed by those tokens; the following program will set `s=null` to
+//! represent this restriction. Otherwise `s` will be set to the first token of
+//! a string that will delimit the next parameter.
+//!
+//! ## §395
+//!
+//! If [`info(r)`] is a [`match`] or [`end_match`] command, it cannot be equal to
+//! any token found by [`get_token`]. Therefore an undelimited parameter—i.e.,
+//! a [`match`] that is immediately followed by [`match`] or [`end_match`]—will
+//! always fail the test ‘`cur_tok=info(r)`’ in the following algorithm.
+//!
+//! ## §397
+//!
+//! A slightly subtle point arises here: When the parameter delimiter ends
+//! with ‘`#{`’, the token list will have a left brace both before and
+//! after the [`end_match`]. Only one of these should affect the
+//! [`align_state`], but both will be scanned, so we must make a correction.
+//!
+//! ## §399
+//!
+//! If `long_state=outer_call`, a runaway argument has already been reported.
+//!
+//! ## §400
+//!
+//! When the following code becomes active, we have matched tokens from `s` to
+//! the predecessor of `r`, and we have found that `cur_tok<>info(r)`. An
+//! interesting situation now presents itself: If the parameter is to be
+//! delimited by a string such as ‘`ab`’, and if we have scanned ‘`aa`’,
+//! we want to contribute one ‘`a`’ to the current parameter and resume
+//! looking for a ‘`b`’. The program must account for such partial matches and
+//! for others that can be quite complex.  But most of the time we have `s=r`
+//! and nothing needs to be done.
+//!
+//! Incidentally, it is possible for `\par` tokens to sneak in to certain
+//! parameters of non-`\long` macros. For example, consider a case like
+//! ‘`\def\a#1\par!{...}`’ where the first `\par` is not followed
+//! by an exclamation point. In such situations it does not seem appropriate
+//! to prohibit the `\par`, so TeX keeps quiet about this bending of
+//! the rules.
+//!
+//! ## §403
+//!
+//! If the parameter consists of a single group enclosed in braces, we must
+//! strip off the enclosing braces. That’s why `rbrace_ptr` was introduced.
+//!
+//! [`align_state`]: field@crate::input::Input::align_state
+//! [`call`]: crate::commands::CALL
+//! [`check_outer_validity`]: crate::Tex::check_outer_validity
+//! [`cur_chr`]: field@crate::input::Input::cur_chr
+//! [`cur_cmd`]: field@crate::input::Input::cur_cmd
+//! [`dont_expand`]: crate::commands::DONT_EXPAND
+//! [`end_match`]: crate::commands::END_MATCH
+//! [`end_template`]: crate::commands::END_TEMPLATE
+//! [`endv`]: crate::commands::ENDV
+//! [`expand`]: crate::Tex::expand
+//! [`frozen_end_template`]: crate::equivalents::FROZEN_END_TEMPLATE
+//! [`get_next`]: crate::Tex::get_next
+//! [`get_token`]: crate::Tex::get_token
+//! [`info(r)`]: crate::memory::Memory::info
+//! [`long_call`]: crate::commands::LONG_CALL
+//! [`long_outer_call`]: crate::commands::LONG_OUTER_CALL
+//! [`long_state`]: field@crate::input::expand::Expansion::long_state
+//! [`macro_call`]: crate::Tex::macro_call
+//! [`match`]: crate::commands::MATCH
+//! [`mem`]: field@crate::memory::Memory::mem
+//! [`outer_call`]: crate::commands::OUTER_CALL
+//! [`param_stack`]: field@crate::input::Input::param_stack
+//! [`pstack`]: field@crate::input::expand::Expansion::pstack
+//! [`scanner_status`]: field@crate::input::Input::scanner_status
+//! [`start_input`]: crate::Tex::start_input
+//! [`top_mark`]: crate::input::expand::Expansion::top_mark
+//! [`top_mark_code`]: crate::input::expand::TOP_MARK_CODE
+
+use crate::Tex;
+use crate::config::{BUF_SIZE, PARAM_SIZE};
+use crate::strings::StrNumber;
+use crate::errors::ERROR_STOP_MODE;
+use crate::memory::Pointer;
+use crate::memory::nodes::NORMAL;
+use crate::memory::tokens::{
+    END_MATCH_TOKEN, LEFT_BRACE_LIMIT, MATCH_TOKEN, RIGHT_BRACE_LIMIT, SPACE_TOKEN,
+};
+use crate::commands::*;
+use crate::equivalents::{FROZEN_ENDV, NULL_CS, SINGLE_BASE};
+use crate::input::{INSERTED, MACRO, MARK_TEXT, MATCHING, ScannerStatus, TOKEN_LIST, V_TEMPLATE};
+use crate::input::conditionals::{FI_CODE, IF_CODE, IF_NODE_SIZE};
+use crate::input::scan::CurValLevel;
+use pascal_rt::boxed;
+
+/// The mark in effect at the current page break.
+///
+/// §385
+pub const BOT_MARK_CODE: i32 = 2;
+
+/// The first mark between [`top_mark`] and [`bot_mark`].
+///
+/// §385
+///
+/// [`bot_mark`]: crate::input::expand::Expansion::bot_mark
+/// [`top_mark`]: crate::input::expand::Expansion::top_mark
+pub const FIRST_MARK_CODE: i32 = 1;
+
+/// The last mark found by `\vsplit`.
+///
+/// §385
+pub const SPLIT_BOT_MARK_CODE: i32 = 4;
+
+/// The first mark found by `\vsplit`.
+///
+/// §385
+pub const SPLIT_FIRST_MARK_CODE: i32 = 3;
+
+/// The mark in effect at the previous page break.
+///
+/// §385
+pub const TOP_MARK_CODE: i32 = 0;
+
+/// Expanding the next token: macros, marks and `\csname`.
+pub struct Expansion {
+    /// Token lists for marks.
+    ///
+    /// §385
+    pub cur_mark: Box<[Pointer]>,
+    /// Governs the acceptance of `\par`.
+    ///
+    /// §390
+    pub long_state: CurCmd,
+    /// Arguments supplied to a macro.
+    ///
+    /// §391
+    pub pstack: Box<[Pointer]>,
+}
+
+impl Default for Expansion {
+    fn default() -> Self {
+        Expansion {
+            cur_mark: boxed(5),
+            long_state: CurCmd(0),
+            pstack: boxed(9),
+        }
+    }
+}
+
+impl Expansion {
+    /// §385
+    pub fn top_mark(&self) -> i32 {
+        self.cur_mark[0].0
+    }
+
+    /// §385
+    pub fn set_top_mark(&mut self, v: i32) {
+        self.cur_mark[0] = Pointer(v);
+    }
+
+    /// §385
+    pub fn first_mark(&self) -> i32 {
+        self.cur_mark[1].0
+    }
+
+    /// §385
+    pub fn set_first_mark(&mut self, v: i32) {
+        self.cur_mark[1] = Pointer(v);
+    }
+
+    /// §385
+    pub fn bot_mark(&self) -> i32 {
+        self.cur_mark[2].0
+    }
+
+    /// §385
+    pub fn set_bot_mark(&mut self, v: i32) {
+        self.cur_mark[2] = Pointer(v);
+    }
+
+    /// §385
+    pub fn split_first_mark(&self) -> i32 {
+        self.cur_mark[3].0
+    }
+
+    /// §385
+    pub fn set_split_first_mark(&mut self, v: i32) {
+        self.cur_mark[3] = Pointer(v);
+    }
+
+    /// §385
+    pub fn split_bot_mark(&self) -> i32 {
+        self.cur_mark[4].0
+    }
+
+    /// §385
+    pub fn set_split_bot_mark(&mut self, v: i32) {
+        self.cur_mark[4] = Pointer(v);
+    }
+}
+
+/// # Expanding the next token: macros, marks and `\csname`
+///
+/// See [`input::expand`](crate::input::expand).
+impl Tex {
+    /// Invokes a user-defined control sequence.
+    ///
+    /// After parameter scanning is complete, the parameters are moved to the
+    /// [`param_stack`]. Then the macro body is fed to the scanner; in other words,
+    /// `macro_call` places the defined text of the control sequence at the
+    /// top of TeX’s input stack, so that [`get_next`] will proceed to read it
+    /// next.
+    ///
+    /// The global variable [`cur_cs`] contains the [`eqtb`] address of the control sequence
+    /// being expanded, when `macro_call` begins. If this control sequence has not been
+    /// declared `\long`, i.e., if its command code in the [`eq_type`] field is
+    /// not [`long_call`] or [`long_outer_call`], its parameters are not allowed to contain
+    /// the control sequence `\par`. If an illegal `\par` appears, the macro
+    /// call is aborted, and the `\par` will be rescanned.
+    ///
+    /// §392
+    ///
+    /// [`cur_cs`]: field@crate::input::Input::cur_cs
+    /// [`eq_type`]: crate::equivalents::Equivalents::eq_type
+    /// [`eqtb`]: field@crate::equivalents::Equivalents::eqtb
+    /// [`get_next`]: crate::Tex::get_next
+    /// [`long_call`]: crate::commands::LONG_CALL
+    /// [`long_outer_call`]: crate::commands::LONG_OUTER_CALL
+    /// [`param_stack`]: field@crate::input::Input::param_stack
+    pub fn macro_call(&mut self) {
+        let mut r: Pointer = Pointer(0);
+        let mut p: Pointer = Pointer(0);
+        let mut q: Pointer = Pointer(0);
+        let mut s: Pointer = Pointer(0);
+        let mut t: Pointer = Pointer(0);
+        let mut u: Pointer = Pointer(0);
+        let mut v: Pointer = Pointer(0);
+        let mut rbrace_ptr: Pointer = Pointer(0);
+        let mut n: i32 = 0;
+        let mut unbalance: i32 = 0;
+        let mut m: i32 = 0;
+        let mut ref_count: Pointer = Pointer(0);
+        let mut save_scanner_status: ScannerStatus = ScannerStatus(0);
+        let mut save_warning_index: Pointer = Pointer(0);
+        let mut match_chr: StrNumber = StrNumber(0);
+        'l10: {
+            save_scanner_status = self.input.scanner_status;
+            save_warning_index = self.input.warning_index;
+            self.input.warning_index = self.input.cur_cs;
+            ref_count = Pointer(self.input.cur_chr);
+            r = self.memory.link(ref_count);
+            n = 0;
+            if self.equivalents.tracing_macros() > 0 {
+                self.begin_diagnostic();
+                self.printer.print_ln();
+                self.print_cs(self.input.warning_index.0);
+                self.token_show(ref_count);
+                self.end_diagnostic(false);
+            }
+            if self.memory.info(r) != END_MATCH_TOKEN {
+                self.input.scanner_status = MATCHING;
+                unbalance = 0;
+                self.expansion.long_state = self
+                    .equivalents
+                    .eq_type(self.input.cur_cs.0);
+                if self.expansion.long_state >= OUTER_CALL {
+                    self.expansion.long_state = CurCmd(self.expansion.long_state.0 - 2);
+                }
+                loop {
+                    'l40: {
+                        self.memory.set_link(Pointer(4999996), Pointer(0));
+                        if self.memory.info(r) > 3583
+                            || self.memory.info(r) < MATCH_TOKEN
+                        {
+                            s = Pointer(0);
+                        } else {
+                            match_chr = StrNumber(self.memory.info(r) - MATCH_TOKEN);
+                            s = self.memory.link(r);
+                            r = s;
+                            p = Pointer(4999996);
+                            m = 0;
+                        };
+                        'l22_loop: loop {
+                            self.get_token();
+                            if self.input.cur_tok == self.memory.info(r) {
+                                r = self.memory.link(r);
+                                if self.memory.info(r) >= MATCH_TOKEN
+                                    && self.memory.info(r) <= END_MATCH_TOKEN
+                                {
+                                    if self.input.cur_tok < LEFT_BRACE_LIMIT {
+                                        self.input.align_state -= 1;
+                                    }
+                                    break 'l40;
+                                } else {
+                                    continue 'l22_loop;
+                                };
+                            }
+                            if s != r {
+                                if s == 0 {
+                                    if self.errors.interaction == ERROR_STOP_MODE {}
+                                    self.print_nl(StrNumber(262));
+                                    self.print(649);
+                                    self.sprint_cs(self.input.warning_index);
+                                    self.print(650);
+                                    self.errors.help_ptr = 4;
+                                    self.errors.help_line[3] = StrNumber(651);
+                                    self.errors.help_line[2] = StrNumber(652);
+                                    self.errors.help_line[1] = StrNumber(653);
+                                    self.errors.help_line[0] = StrNumber(654);
+                                    self.error();
+                                    break 'l10;
+                                } else {
+                                    t = s;
+                                    loop {
+                                        q = self.get_avail();
+                                        self.memory.set_link(p, q);
+                                        self.memory.set_info(q, self.memory.info(t));
+                                        p = q;
+                                        m += 1;
+                                        u = self.memory.link(t);
+                                        v = s;
+                                        'l30: loop {
+                                            if u == r {
+                                                if self.input.cur_tok != self.memory.info(v) {
+                                                    break 'l30;
+                                                } else {
+                                                    r = self.memory.link(v);
+                                                    continue 'l22_loop;
+                                                };
+                                            }
+                                            if self.memory.info(u) != self.memory.info(v) {
+                                                break 'l30;
+                                            }
+                                            u = self.memory.link(u);
+                                            v = self.memory.link(v);
+                                        };
+                                        t = self.memory.link(t);
+                                        if t == r {
+                                            break;
+                                        }
+                                    };
+                                    r = s;
+                                };
+                            }
+                            if self.input.cur_tok == self.input.par_token {
+                                if self.expansion.long_state != LONG_CALL {
+                                    if self.expansion.long_state == CALL {
+                                        self.runaway();
+                                        if self.errors.interaction == ERROR_STOP_MODE {}
+                                        self.print_nl(StrNumber(262));
+                                        self.print(644);
+                                        self.sprint_cs(self.input.warning_index);
+                                        self.print(645);
+                                        self.errors.help_ptr = 3;
+                                        self.errors.help_line[2] = StrNumber(646);
+                                        self.errors.help_line[1] = StrNumber(647);
+                                        self.errors.help_line[0] = StrNumber(648);
+                                        self.back_error();
+                                    }
+                                    self.expansion.pstack[n as usize] = self
+                                        .memory
+                                        .link(Pointer(4999996));
+                                    self.input.align_state -= unbalance;
+                                    for i0 in 0..=n {
+                                        m = i0;
+                                        self.memory.flush_list(self.expansion.pstack[m as usize]);
+                                    }
+                                    break 'l10;
+                                }
+                            }
+                            if self.input.cur_tok < RIGHT_BRACE_LIMIT {
+                                if self.input.cur_tok < LEFT_BRACE_LIMIT {
+                                    unbalance = 1;
+                                    'l31: loop {
+                                        q = self.memory.avail;
+                                        if q == 0 {
+                                            q = self.get_avail();
+                                        } else {
+                                            self.memory.avail = self.memory.link(q);
+                                            self.memory.set_link(q, Pointer(0));
+                                            self.memory.dyn_used += 1;
+                                        };
+                                        self.memory.set_link(p, q);
+                                        self.memory.set_info(q, self.input.cur_tok);
+                                        p = q;
+                                        self.get_token();
+                                        if self.input.cur_tok == self.input.par_token {
+                                            if self.expansion.long_state != LONG_CALL {
+                                                if self.expansion.long_state == CALL {
+                                                    self.runaway();
+                                                    if self.errors.interaction == ERROR_STOP_MODE {}
+                                                    self.print_nl(StrNumber(262));
+                                                    self.print(644);
+                                                    self.sprint_cs(self.input.warning_index);
+                                                    self.print(645);
+                                                    self.errors.help_ptr = 3;
+                                                    self.errors.help_line[2] = StrNumber(646);
+                                                    self.errors.help_line[1] = StrNumber(647);
+                                                    self.errors.help_line[0] = StrNumber(648);
+                                                    self.back_error();
+                                                }
+                                                self.expansion.pstack[n as usize] = self
+                                                    .memory
+                                                    .link(Pointer(4999996));
+                                                self.input.align_state -= unbalance;
+                                                for i1 in 0..=n {
+                                                    m = i1;
+                                                    self.memory.flush_list(self.expansion.pstack[m as usize]);
+                                                }
+                                                break 'l10;
+                                            }
+                                        }
+                                        if self.input.cur_tok < RIGHT_BRACE_LIMIT {
+                                            if self.input.cur_tok < LEFT_BRACE_LIMIT {
+                                                unbalance += 1;
+                                            } else {
+                                                unbalance -= 1;
+                                                if unbalance == 0 {
+                                                    break 'l31;
+                                                }
+                                            };
+                                        }
+                                    };
+                                    rbrace_ptr = p;
+                                    q = self.get_avail();
+                                    self.memory.set_link(p, q);
+                                    self.memory.set_info(q, self.input.cur_tok);
+                                    p = q;
+                                } else {
+                                    self.back_input();
+                                    if self.errors.interaction == ERROR_STOP_MODE {}
+                                    self.print_nl(StrNumber(262));
+                                    self.print(636);
+                                    self.sprint_cs(self.input.warning_index);
+                                    self.print(637);
+                                    self.errors.help_ptr = 6;
+                                    self.errors.help_line[5] = StrNumber(638);
+                                    self.errors.help_line[4] = StrNumber(639);
+                                    self.errors.help_line[3] = StrNumber(640);
+                                    self.errors.help_line[2] = StrNumber(641);
+                                    self.errors.help_line[1] = StrNumber(642);
+                                    self.errors.help_line[0] = StrNumber(643);
+                                    self.input.align_state += 1;
+                                    self.expansion.long_state = CALL;
+                                    self.input.cur_tok = self.input.par_token;
+                                    self.ins_error();
+                                    continue 'l22_loop;
+                                };
+                            } else {
+                                if self.input.cur_tok == SPACE_TOKEN {
+                                    if self.memory.info(r) <= END_MATCH_TOKEN {
+                                        if self.memory.info(r) >= MATCH_TOKEN {
+                                            continue 'l22_loop;
+                                        }
+                                    }
+                                }
+                                q = self.get_avail();
+                                self.memory.set_link(p, q);
+                                self.memory.set_info(q, self.input.cur_tok);
+                                p = q;
+                            };
+                            m += 1;
+                            if self.memory.info(r) > END_MATCH_TOKEN {
+                                continue 'l22_loop;
+                            }
+                            if self.memory.info(r) < MATCH_TOKEN {
+                                continue 'l22_loop;
+                            }
+                            break 'l22_loop;
+                        };
+                    };
+                    if s != 0 {
+                        if m == 1 && self.memory.info(p) < RIGHT_BRACE_LIMIT {
+                            self.memory.set_link(rbrace_ptr, Pointer(0));
+                            self.memory.set_link(p, self.memory.avail);
+                            self.memory.avail = p;
+                            self.memory.dyn_used -= 1;
+                            p = self.memory.link(Pointer(4999996));
+                            self.expansion.pstack[n as usize] = self.memory.link(p);
+                            self.memory.set_link(p, self.memory.avail);
+                            self.memory.avail = p;
+                            self.memory.dyn_used -= 1;
+                        } else {
+                            self.expansion.pstack[n as usize] = self
+                                .memory
+                                .link(Pointer(4999996));
+                        };
+                        n += 1;
+                        if self.equivalents.tracing_macros() > 0 {
+                            self.begin_diagnostic();
+                            self.print_nl(match_chr);
+                            self.print_int(n);
+                            self.print(655);
+                            self.show_token_list(
+                                self.expansion.pstack[(n - 1) as usize].0,
+                                0,
+                                1000,
+                            );
+                            self.end_diagnostic(false);
+                        }
+                    }
+                    if self.memory.info(r) == END_MATCH_TOKEN {
+                        break;
+                    }
+                };
+            }
+            while self.input.state() == TOKEN_LIST && self.input.loc() == 0
+                && self.input.token_type() != V_TEMPLATE
+            {
+                self.end_token_list();
+            }
+            self.begin_token_list(ref_count, MACRO);
+            self.input.set_name(self.input.warning_index.0);
+            self.input.set_loc(self.memory.link(r).0);
+            if n > 0 {
+                if self.input.param_ptr + n > self.input.max_param_stack {
+                    self.input.max_param_stack = self.input.param_ptr + n;
+                    if self.input.max_param_stack > PARAM_SIZE {
+                        self.overflow(StrNumber(635), PARAM_SIZE);
+                    }
+                }
+                for i2 in 0..=n - 1 {
+                    m = i2;
+                    self.input.param_stack[(self.input.param_ptr + m) as usize] = self
+                        .expansion
+                        .pstack[m as usize];
+                }
+                self.input.param_ptr += n;
+            }
+        };
+        self.input.scanner_status = save_scanner_status;
+        self.input.warning_index = save_warning_index;
+    }
+
+    /// Sometimes the expansion looks too far ahead, so we want to insert
+    /// a harmless `\relax` into the user’s input.
+    ///
+    /// §382
+    pub fn insert_relax(&mut self) {
+        self.input.cur_tok = (4095 + self.input.cur_cs).0;
+        self.back_input();
+        self.input.cur_tok = 619616;
+        self.back_input();
+        self.input.set_token_type(INSERTED);
+    }
+
+    /// ~~~text
+    /// Only a dozen or so command codes |>max_command| can possibly be returned by
+    /// |get_next|; in increasing order, they are |undefined_cs|, |expand_after|,
+    /// |no_expand|, |input|, |if_test|, |fi_or_else|, |cs_name|, |convert|, |the|,
+    /// |top_bot_mark|, |call|, |long_call|, |outer_call|, |long_outer_call|, and
+    /// |end_template|.{\emergencystretch=40pt\par}
+    /// ~~~
+    ///
+    /// The `expand` subroutine is used when `cur_cmd>max_command`. It removes a
+    /// “call” or a conditional or one of the other special operations just
+    /// listed.  It follows that `expand` might invoke itself recursively. In all
+    /// cases, `expand` destroys the current token, but it sets things up so that
+    /// the next [`get_next`] will deliver the appropriate next token. The value of
+    /// [`cur_tok`] need not be known when `expand` is called.
+    ///
+    /// Since several of the basic scanning routines communicate via global variables,
+    /// their values are saved as local variables of `expand` so that
+    /// recursive calls don’t invalidate them.
+    ///
+    /// §369
+    ///
+    /// [`cur_tok`]: field@crate::input::Input::cur_tok
+    /// [`get_next`]: crate::Tex::get_next
+    pub fn expand(&mut self) {
+        let mut t: i32 = 0;
+        let mut p: Pointer = Pointer(0);
+        let mut q: Pointer = Pointer(0);
+        let mut r: Pointer = Pointer(0);
+        let mut j: i32 = 0;
+        let mut cv_backup: i32 = 0;
+        let mut cvl_backup: CurValLevel = CurValLevel(0);
+        let mut radix_backup: i32 = 0;
+        let mut co_backup: i32 = 0;
+        let mut backup_backup: Pointer = Pointer(0);
+        let mut save_scanner_status: ScannerStatus = ScannerStatus(0);
+        cv_backup = self.scanner.cur_val;
+        cvl_backup = self.scanner.cur_val_level;
+        radix_backup = self.scanner.radix;
+        co_backup = self.scanner.cur_order;
+        backup_backup = self.memory.link(Pointer(4999986));
+        if self.input.cur_cmd < CALL {
+            if self.equivalents.tracing_commands() > 1 {
+                self.show_cur_cmd_chr();
+            }
+            match self.input.cur_cmd {
+                TOP_BOT_MARK => {
+                    if self.expansion.cur_mark[self.input.cur_chr as usize] != 0 {
+                        self.begin_token_list(
+                            self.expansion.cur_mark[self.input.cur_chr as usize],
+                            MARK_TEXT,
+                        );
+                    }
+                }
+                EXPAND_AFTER => {
+                    self.get_token();
+                    t = self.input.cur_tok;
+                    self.get_token();
+                    if self.input.cur_cmd > MAX_COMMAND {
+                        self.expand();
+                    } else {
+                        self.back_input();
+                    };
+                    self.input.cur_tok = t;
+                    self.back_input();
+                }
+                NO_EXPAND => {
+                    save_scanner_status = self.input.scanner_status;
+                    self.input.scanner_status = ScannerStatus(NORMAL);
+                    self.get_token();
+                    self.input.scanner_status = save_scanner_status;
+                    t = self.input.cur_tok;
+                    self.back_input();
+                    if t >= 4095 {
+                        p = self.get_avail();
+                        self.memory.set_info(p, 619618);
+                        self.memory.set_link(p, Pointer(self.input.loc()));
+                        self.input.set_start(p.0);
+                        self.input.set_loc(p.0);
+                    }
+                }
+                CS_NAME => {
+                    r = self.get_avail();
+                    p = r;
+                    loop {
+                        self.get_x_token();
+                        if self.input.cur_cs == 0 {
+                            q = self.get_avail();
+                            self.memory.set_link(p, q);
+                            self.memory.set_info(q, self.input.cur_tok);
+                            p = q;
+                        }
+                        if self.input.cur_cs != 0 {
+                            break;
+                        }
+                    };
+                    if self.input.cur_cmd != END_CS_NAME {
+                        if self.errors.interaction == ERROR_STOP_MODE {}
+                        self.print_nl(StrNumber(262));
+                        self.print(624);
+                        self.print_esc(StrNumber(504));
+                        self.print(625);
+                        self.errors.help_ptr = 2;
+                        self.errors.help_line[1] = StrNumber(626);
+                        self.errors.help_line[0] = StrNumber(627);
+                        self.back_error();
+                    }
+                    j = self.input.first;
+                    p = self.memory.link(r);
+                    while p != 0 {
+                        if j >= self.input.max_buf_stack {
+                            self.input.max_buf_stack = j + 1;
+                            if self.input.max_buf_stack == BUF_SIZE {
+                                self.overflow(StrNumber(256), BUF_SIZE);
+                            }
+                        }
+                        self.input.buffer[j as usize] = (self.memory.info(p) % 256)
+                            as u8;
+                        j += 1;
+                        p = self.memory.link(p);
+                    }
+                    if j > self.input.first + 1 {
+                        self.equivalents.no_new_control_sequence = false;
+                        self.input.cur_cs = self
+                            .id_lookup(self.input.first, j - self.input.first);
+                        self.equivalents.no_new_control_sequence = true;
+                    } else if j == self.input.first {
+                        self.input.cur_cs = Pointer(NULL_CS);
+                    } else {
+                        self.input.cur_cs = Pointer(
+                            SINGLE_BASE
+                                + self.input.buffer[self.input.first as usize] as i32,
+                        );
+                    };
+                    self.memory.flush_list(r);
+                    if self.equivalents.eq_type(self.input.cur_cs.0) == UNDEFINED_CS {
+                        self.eq_define(self.input.cur_cs, RELAX, 256);
+                    }
+                    self.input.cur_tok = (self.input.cur_cs + 4095).0;
+                    self.back_input();
+                }
+                CONVERT => {
+                    self.conv_toks();
+                }
+                THE => {
+                    self.ins_the_toks();
+                }
+                IF_TEST => {
+                    self.conditional();
+                }
+                FI_OR_ELSE => {
+                    if self.input.cur_chr > self.conditionals.if_limit {
+                        if self.conditionals.if_limit == IF_CODE {
+                            self.insert_relax();
+                        } else {
+                            if self.errors.interaction == ERROR_STOP_MODE {}
+                            self.print_nl(StrNumber(262));
+                            self.print(776);
+                            self.print_cmd_chr(FI_OR_ELSE, self.input.cur_chr);
+                            self.errors.help_ptr = 1;
+                            self.errors.help_line[0] = StrNumber(777);
+                            self.error();
+                        };
+                    } else {
+                        while self.input.cur_chr != FI_CODE {
+                            self.pass_text();
+                        }
+                        p = self.conditionals.cond_ptr;
+                        self.conditionals.if_line = self.memory.if_line_field(p);
+                        self.conditionals.cur_if = self.memory.subtype(p);
+                        self.conditionals.if_limit = self.memory.type_(p).0;
+                        self.conditionals.cond_ptr = self.memory.link(p);
+                        self.memory.free_node(p, IF_NODE_SIZE);
+                    };
+                }
+                INPUT => {
+                    if self.input.cur_chr > 0 {
+                        self.input.force_eof = true;
+                    } else if self.files.name_in_progress {
+                        self.insert_relax();
+                    } else {
+                        self.start_input();
+                    };
+                }
+                _ => {
+                    if self.errors.interaction == ERROR_STOP_MODE {}
+                    self.print_nl(StrNumber(262));
+                    self.print(618);
+                    self.errors.help_ptr = 5;
+                    self.errors.help_line[4] = StrNumber(619);
+                    self.errors.help_line[3] = StrNumber(620);
+                    self.errors.help_line[2] = StrNumber(621);
+                    self.errors.help_line[1] = StrNumber(622);
+                    self.errors.help_line[0] = StrNumber(623);
+                    self.error();
+                }
+            };
+        } else if self.input.cur_cmd < END_TEMPLATE {
+            self.macro_call();
+        } else {
+            self.input.cur_tok = 619615;
+            self.back_input();
+        };
+        self.scanner.cur_val = cv_backup;
+        self.scanner.cur_val_level = cvl_backup;
+        self.scanner.radix = radix_backup;
+        self.scanner.cur_order = co_backup;
+        self.memory.set_link(Pointer(4999986), backup_backup);
+    }
+
+    /// Sets [`cur_cmd`], [`cur_chr`], [`cur_tok`], and expands macros.
+    ///
+    /// Here is a recursive procedure that is TeX’s usual way to get the
+    /// next token of input. It has been slightly optimized to take account of
+    /// common cases.
+    ///
+    /// §383
+    ///
+    /// [`cur_chr`]: field@crate::input::Input::cur_chr
+    /// [`cur_cmd`]: field@crate::input::Input::cur_cmd
+    /// [`cur_tok`]: field@crate::input::Input::cur_tok
+    pub fn get_x_token(&mut self) {
+        'l30: {
+            'l20_loop: loop {
+                self.get_next();
+                if self.input.cur_cmd <= MAX_COMMAND {
+                    break 'l30;
+                }
+                if self.input.cur_cmd >= CALL {
+                    if self.input.cur_cmd < END_TEMPLATE {
+                        self.macro_call();
+                    } else {
+                        self.input.cur_cs = Pointer(FROZEN_ENDV);
+                        self.input.cur_cmd = ENDV;
+                        break 'l30;
+                    };
+                } else {
+                    self.expand();
+                };
+                continue 'l20_loop;
+            };
+        };
+        if self.input.cur_cs == 0 {
+            self.input.cur_tok = self.input.cur_cmd.0 * 256 + self.input.cur_chr;
+        } else {
+            self.input.cur_tok = (4095 + self.input.cur_cs).0;
+        };
+    }
+
+    /// [`get_x_token`] without the initial [`get_next`].
+    ///
+    /// The [`get_x_token`] procedure is essentially equivalent to two consecutive
+    /// procedure calls: `get_next; x_token`.
+    ///
+    /// §384
+    ///
+    /// [`get_next`]: crate::Tex::get_next
+    /// [`get_x_token`]: crate::Tex::get_x_token
+    pub fn x_token(&mut self) {
+        while self.input.cur_cmd > MAX_COMMAND {
+            self.expand();
+            self.get_next();
+        }
+        if self.input.cur_cs == 0 {
+            self.input.cur_tok = self.input.cur_cmd.0 * 256 + self.input.cur_chr;
+        } else {
+            self.input.cur_tok = (4095 + self.input.cur_cs).0;
+        };
+    }
+}

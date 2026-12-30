@@ -70,6 +70,7 @@ expected, such as the program's name, the list of differences is checked instead
 | TeX | Knuth's TRIP test. `tex.web` and `mf.web` typeset, 1,035 pages, against TeX Live. A file that needs TeX Live's sizes: 300 fonts, 229,098 words of memory |
 | e-TeX | TRIP in both modes, and e-TRIP |
 | pdfTeX | The same, its own primitives, and PDF files with every kind of font and image it reads and with pages of other PDF files |
+| METAFONT | Knuth's TRAP test |
 | LaTeX | The format built from its sources; documents of 137 pages to DVI, and two to PDF, against TeX Live |
 | TANGLE | The string pool that Polyglot's TANGLE makes of `tex.web` against the one that Knuth's makes, itself running as translated Rust |
 
@@ -86,7 +87,7 @@ half times when it compresses several megabytes.
   their names, and nearly half of TeX's are methods of the whole program, because whatever
   can report an error can reach almost everything. Knuth's macros and his commentary are
   in it, as methods and as documentation.
-- METAFONT is translated and starts, but Knuth's TRAP test has not been run on it.
+- METAFONT passes Knuth's TRAP test, but no test makes a real font with it yet.
 - `texmf.cnf` is not read. Directories come from `TEXINPUTS`, `TEXFONTS` and
   similar variables, and the date is in UTC.
 - `pdftex` is made from a newer `pdftex.web`, which places words differently after a

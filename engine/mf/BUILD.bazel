@@ -1,0 +1,57 @@
+"""METAFONT from mf.web: Knuth's TRAP test as a strict gate."""
+
+exports_files([
+    "gftype.ch",
+    "trap.ch",
+])
+
+_TRAP_FILES = [
+    "trap.mf",
+    "mftrap1.in",
+    "mftrap2.in",
+    "mftrapin.log",
+    "mftrap.log",
+    "mftrap.fot",
+    "trap.typ",
+    "mftrap.pl",
+]
+
+# The test's files side by side. Each is fetched into a repository of its own.
+genrule(
+    name = "trap_files",
+    srcs = [
+        "@engine_trap_mf//file",
+        "@engine_trap1_in//file",
+        "@engine_trap2_in//file",
+        "@engine_trapin_log//file",
+        "@engine_trap_log//file",
+        "@engine_trap_fot//file",
+        "@engine_trap_typ//file",
+        "@engine_trap_pl//file",
+    ],
+    outs = ["trap/" + f for f in _TRAP_FILES],
+    cmd = "for f in $(SRCS); do cp $$f $(RULEDIR)/trap/; done",
+)
+
+# Every file METAFONT writes during the test must be the one Knuth's METAFONT
+# wrote: trapin.log, trap.log, the terminal output, trap.72270gf as GFtype
+# describes it, and trap.tfm as TFtoPL does. All three programs are translated
+# from WEB.
+sh_test(
+    name = "trap_test",
+    size = "small",
+    srcs = ["trap_test.sh"],
+    args = [
+        "$(rootpath //rust/programs:mf_trap)",
+        "$(rootpath //rust/programs:gftype)",
+        "$(rootpath //rust/programs:tftopl)",
+        "$(rootpath trap/trap.mf)",
+    ],
+    data = [
+        "trap/trap.mf",
+        ":trap_files",
+        "//rust/programs:gftype",
+        "//rust/programs:mf_trap",
+        "//rust/programs:tftopl",
+    ],
+)

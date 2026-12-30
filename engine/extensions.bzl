@@ -76,6 +76,18 @@ _FILES = {
     "engine_trip2_in": (_TEXLIVE_BASE, "triptrap/trip2.in", "0826e9c727df598af8385d4c68ac19ddde289564e75c17f76ae1ef1be08cb30d", "trip2.in"),
     "engine_tripin_log": (_TEXLIVE_BASE, "triptrap/tripin.log", "ba01328756a8901d7c38162c9012014e9540322bf0963e105286f2a6ccb494cc", "tripin.log"),
     "engine_tripos_tex": (_TEXLIVE_BASE, "triptrap/tripos.tex", "ea7447c7a8f2de278d2f84474f22c48c9d8a0059d7e16edd578d0bbe7077b47f", "tripos.tex"),
+    # Knuth's TRAP test of METAFONT, for //engine/mf:trap_test, and GFtype, which
+    # describes the font it makes. TeX Live gave these files the prefix "mf"
+    # where MetaPost's test has a file of the same name.
+    "engine_gftype_web": (_TEXLIVE_BASE, "gftype.web", "5cf0a9953d4c1cee8c941c728cabd2ad8bfee3509d38e25729bbe2c06db98f21", "gftype.web"),
+    "engine_trap_mf": (_TEXLIVE_BASE, "triptrap/trap.mf", "22b254232d1d2e0ff1789514630efd27796d8efa175e5e48de9d8520efcf130c", "trap.mf"),
+    "engine_trap1_in": (_TEXLIVE_BASE, "triptrap/mftrap1.in", "e9b47f3a3a3808f447cf17b5fac0f1499cbfca77dbf038bacc9432db8a7596e3", "mftrap1.in"),
+    "engine_trap2_in": (_TEXLIVE_BASE, "triptrap/mftrap2.in", "f51e99251d746480547dd4614323fb8ff2b6753ac4288e605df18b5e955abbb3", "mftrap2.in"),
+    "engine_trapin_log": (_TEXLIVE_BASE, "triptrap/mftrapin.log", "d1f19ac54cc51e08ec8bc8ab8b3a1a5456bc1606743813a33de85f1a008417cd", "mftrapin.log"),
+    "engine_trap_log": (_TEXLIVE_BASE, "triptrap/mftrap.log", "74cab955c5e59aa61832455ecd858e18a96d87a55b32b0997236a3f654b2ffce", "mftrap.log"),
+    "engine_trap_fot": (_TEXLIVE_BASE, "triptrap/mftrap.fot", "54f3463fe174c65e8bfc98aa6bf571e56e5b0e9d6ed13d232d1cbf888d544a70", "mftrap.fot"),
+    "engine_trap_typ": (_TEXLIVE_BASE, "triptrap/trap.typ", "70ec360bb63ee34a9f52a62b7e7955854c8ad89696249a3edff45a6387accef9", "trap.typ"),
+    "engine_trap_pl": (_TEXLIVE_BASE, "triptrap/mftrap.pl", "bc75c721f9e462ca5716fc729483b07bd377a0bc25e09d2e4187f5bad1abdd4c", "mftrap.pl"),
     # A font for //engine/tex:big_test, from the tests of web2c.
     "engine_cmr10_tfm": (_TEXLIVE_BASE, "tests/cmr10.tfm", "2e17a794ab0c2158106ebb59cd3399cde90d9e146026d3f30b5ebe8b69fe1bf6", "cmr10.tfm"),
     # e-TeX is tex.web with this change file. Its licence asks that the file

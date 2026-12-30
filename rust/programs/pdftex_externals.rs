@@ -78,7 +78,9 @@ impl Tex {
     /// code keeps string numbers in 16 bits.
     fn string(&self, s: impl Into<i32>) -> &[u8] {
         let s = s.into();
-        &self.str_pool[self.str_start[s as usize].index()..self.str_start[s as usize + 1].index()]
+        // The TRIP program has smaller integers here.
+        let start = |s: i32| i32::from(self.str_start[s as usize]) as usize;
+        &self.str_pool[start(s)..start(s + 1)]
     }
 
     /// Whether the pool has room for `n` more characters and one to spare.

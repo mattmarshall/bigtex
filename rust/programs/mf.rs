@@ -7,7 +7,7 @@ fn main() {
     if !line.is_empty() {
         mf.term_in.bind_bytes((line + "\n").into_bytes());
     }
-    run(&mut mf, Mf::main_program, Mf::entry);
+    mf.run();
     if mf.term_offset > 0 {
         println!();
     }

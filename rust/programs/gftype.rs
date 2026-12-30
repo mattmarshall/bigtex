@@ -9,7 +9,7 @@ fn main() {
     gftype.gf_file.bind(gf);
     gftype.term_in.bind_terminal();
     gftype.term_out.bind_errors();
-    run(&mut gftype, Gftype::main_program, Gftype::entry);
+    gftype.run();
     // GFtype never ends its last line. Pascal did that when the program was over.
     println!();
 }

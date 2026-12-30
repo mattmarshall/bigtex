@@ -4,5 +4,5 @@ fn main() {
     let mut tftopl = Tftopl::new();
     tftopl.tfm_file.bind(tfm);
     tftopl.pl_file.bind(pl);
-    run(&mut tftopl, Tftopl::main_program, Tftopl::entry);
+    tftopl.run();
 }

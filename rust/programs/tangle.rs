@@ -6,7 +6,7 @@ fn main() {
     tangle.change_file.bind(change);
     tangle.pascal_file.bind(pascal);
     tangle.pool.bind(pool);
-    run(&mut tangle, Tangle::main_program, Tangle::entry);
+    tangle.run();
     println!();
     // Leaving this way runs no destructors, and the files are closed by theirs.
     let failed = tangle.history > HARMLESS_MESSAGE;

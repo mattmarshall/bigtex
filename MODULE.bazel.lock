@@ -300,8 +300,8 @@
     "https://registry.tbzl.dev/modules/rules_jvm_external/6.3/MODULE.bazel": "not found",
     "https://registry.tbzl.dev/modules/rules_jvm_external/6.7/MODULE.bazel": "not found",
     "https://registry.tbzl.dev/modules/rules_kotlin/1.9.6/MODULE.bazel": "not found",
-    "https://registry.tbzl.dev/modules/rules_lang/0.10.0/MODULE.bazel": "afd3714fd5f43fd3bcbed260d149ed45d29f7b4c8cd7fddec55884fe2eb8ef75",
-    "https://registry.tbzl.dev/modules/rules_lang/0.10.0/source.json": "a952cc35c4d4be97a6e59c37eea9d00dff38ba080f86ead9982006505bb6a1c9",
+    "https://registry.tbzl.dev/modules/rules_lang/0.11.0/MODULE.bazel": "e58f6c54f04fbe8c61925f3161e7edc6c2d0f77a32f189f2f80817bf41819288",
+    "https://registry.tbzl.dev/modules/rules_lang/0.11.0/source.json": "07caafee0712174dc1b2cee40dc87a638301db6ea822fbdb1dc11aff18d5b9a7",
     "https://registry.tbzl.dev/modules/rules_lean/0.7.4/MODULE.bazel": "d210d4ab40dc294a1f284c303a51a0356374b3c0071774e21da1648daf15699e",
     "https://registry.tbzl.dev/modules/rules_lean/0.7.4/source.json": "47626bf2d1942f3d797e91e226aaa4d1e4c880289e9e117e2791f3d722a715d5",
     "https://registry.tbzl.dev/modules/rules_license/0.0.3/MODULE.bazel": "not found",
@@ -349,7 +349,7 @@
     "//cweb:extensions.bzl%cweb": {
       "general": {
         "bzlTransitiveDigest": "u3ZMfqpQhwBahhrFbJEmRWzY1iqbjc6W5/NaW3EcPuI=",
-        "usagesDigest": "XiDxKpp6vnFnwmI75oI0ePpxk2ht5syJh+IQ/3OunBw=",
+        "usagesDigest": "QdpOSAYACAc3Es0YQ+dUvALKepTFu0G2nOMLxmioa+Y=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -378,7 +378,7 @@
     "//engine:extensions.bzl%engine": {
       "general": {
         "bzlTransitiveDigest": "DJxIBZE1yZyshqrpSAL2KpYkOXnKW8+DuVDWoAQAu1g=",
-        "usagesDigest": "M/YeFGXEkO32KMIZ4JmMIE0/LiCrvz8Fkd1+KVx2DVo=",
+        "usagesDigest": "FEo0qZbCv8mRKdik2mblEknP1LVZ75G7BKl9H1H2nPg=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -937,8 +937,8 @@
     },
     "@@rules_lang~//lean:atlas.bzl%atlas_ext": {
       "general": {
-        "bzlTransitiveDigest": "SCpUmoCOnz0D5eeLRb3mzy53ZiQWmbXzGB9m0kB3nWg=",
-        "usagesDigest": "viYuMAPdY+f6vUY0YcQv3GOipcKaLV+d2KDOaAkglrg=",
+        "bzlTransitiveDigest": "KLpQCGViFQdp64afNhvRCCB3yAq2vpCsVO+6wIxrJZo=",
+        "usagesDigest": "CL38WCy1rgqRteYTYxFGubieK37Sywcm4FJA57aZUTI=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -947,8 +947,8 @@
             "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
             "ruleClassName": "http_archive",
             "attributes": {
-              "url": "https://github.com/tomato-bazel/rules_lang/releases/download/atlas-v0.3.10/polyglot_atlas-linux_x86_64.tar.gz",
-              "sha256": "1996db6e664bfcb92fdbb07f4e5ef2340d213120da93ec12225b4ffd733340fa",
+              "url": "https://github.com/tomato-bazel/rules_lang/releases/download/atlas-v0.3.11/polyglot_atlas-linux_x86_64.tar.gz",
+              "sha256": "90361d8c190335be5e7908b98e71748beb14e83836abceb7548e040532c4582f",
               "build_file_content": "exports_files([\".lean_root\"])\n\nfilegroup(\n    name = \"all\",\n    srcs = glob([\"**\"]),\n    visibility = [\"//visibility:public\"],\n)\n"
             }
           },
@@ -956,8 +956,8 @@
             "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
             "ruleClassName": "http_archive",
             "attributes": {
-              "url": "https://github.com/tomato-bazel/rules_lang/releases/download/atlas-v0.3.10/polyglot_atlas-darwin_arm64.tar.gz",
-              "sha256": "aa724186fd56dc1ef6b03a6c005a07dc68b91db65f9eca000bf201be5cdcec0b",
+              "url": "https://github.com/tomato-bazel/rules_lang/releases/download/atlas-v0.3.11/polyglot_atlas-darwin_arm64.tar.gz",
+              "sha256": "d3dcc3875eaf5b6ebb581befa9123d7c2cec2072a33558ed52b1b591c55407d3",
               "build_file_content": "exports_files([\".lean_root\"])\n\nfilegroup(\n    name = \"all\",\n    srcs = glob([\"**\"]),\n    visibility = [\"//visibility:public\"],\n)\n"
             }
           }
@@ -973,8 +973,8 @@
     },
     "@@rules_lang~//rules/c:to_rust_repositories.bzl%c_to_rust": {
       "general": {
-        "bzlTransitiveDigest": "iLEdkIXJeorkBnbYgkG9Yuz399QVJ203P1D1M5dA3OM=",
-        "usagesDigest": "wR9kptZMYzcAXo14v+HU0qojdXdMbed7G9cmnle28V0=",
+        "bzlTransitiveDigest": "JmXswToGRYjHlcMsBe7RbwEE3IUFxo7/Z0Eu2BXQFRw=",
+        "usagesDigest": "UBY/k9aSBWjV7mWyJ+8i3RT8KBjL37fcNakBbYQyHVw=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -983,8 +983,8 @@
             "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
             "ruleClassName": "http_archive",
             "attributes": {
-              "url": "https://github.com/tomato-bazel/rules_lang/releases/download/c-to-rust-v0.2.0/polyglot_c_to_rust.zip",
-              "sha256": "f68ff3a937e112aab22d148ce38dff0ac49e611e125e683eadd6af3c19a6ed57",
+              "url": "https://github.com/tomato-bazel/rules_lang/releases/download/c-to-rust-v0.3.0/polyglot_c_to_rust.zip",
+              "sha256": "c537f2bfaf1ffbae062fd4bdc8c178d43c538dcaa7d54d93c270210f44c773d1",
               "build_file_content": "package(default_visibility = [\"//visibility:public\"])\n\nexports_files([\"c_to_rust.mjs\"])\n\nfilegroup(\n    name = \"files\",\n    srcs = glob([\"include/**\", \"runtime/**\"]),\n)\n"
             }
           },
@@ -1010,8 +1010,8 @@
     },
     "@@rules_lang~//rules/web:repositories.bzl%web_to_rust": {
       "general": {
-        "bzlTransitiveDigest": "ZfXvbwkZowIEn30nCe9Fsj7+S4SbMfC1WM2lZQ1OKiM=",
-        "usagesDigest": "LvgBW1NF0G87lyKAX0fGxIOq1WCh1PIHubK78A7TNwo=",
+        "bzlTransitiveDigest": "kU6nPucBk/aw+5r4GEgoqm6M7rdp+fiCxowgrga+dVo=",
+        "usagesDigest": "zv29T0IZ50RvibL1BnnslmjrVsIFJtsuyWT9kqBURbY=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
         "envVariables": {},
@@ -1020,8 +1020,8 @@
             "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
             "ruleClassName": "http_archive",
             "attributes": {
-              "url": "https://github.com/tomato-bazel/rules_lang/releases/download/web-to-rust-v0.1.0/polyglot_web_to_rust.zip",
-              "sha256": "6d8bb8e2326aaf4a0fab1e7f5444fe441479b6b79546e2795eeaa7fca606a56e",
+              "url": "https://github.com/tomato-bazel/rules_lang/releases/download/web-to-rust-v0.2.0/polyglot_web_to_rust.zip",
+              "sha256": "44186cedf52ec0b47e95dbce5a76b48abebe0faeb5147b5621b71363d4219d9d",
               "build_file_content": "package(default_visibility = [\"//visibility:public\"])\n\nexports_files([\"json_to_rust.rs\", \"regroup.rs\", \"regroup.md\", \"pascal_rt/Cargo.toml\"] + glob([\"pascal_rt/src/*.rs\"]))\n\nfilegroup(\n    name = \"pascal_rt\",\n    srcs = glob([\"pascal_rt/src/*.rs\"]),\n)\n"
             }
           }
@@ -1038,7 +1038,7 @@
     "@@rules_lean~//lean:lake.bzl%lake": {
       "general": {
         "bzlTransitiveDigest": "T1s7Tv25a9Mw18gev0uxRIuiFkEwHkEWhpUJhiy68tA=",
-        "usagesDigest": "Qi36Wn2rbPJOkLYf7Yn/rrGf2kcGw5EWb/7gPzl2q3s=",
+        "usagesDigest": "S+N+GeZGq+sYCVI1+OED66wvWpX/WhU2fGFQx/qHXws=",
         "recordedFileInputs": {
           "@@rules_lang~//lean/lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
           "@@//lean/lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a"
@@ -1525,9 +1525,9 @@
     "@@rules_rust~//crate_universe:extension.bzl%crate%<root>~crate": {
       "general": {
         "bzlTransitiveDigest": "VWoa/TywAIDslEa8F7mSyc8SAOnDR5laohv8JAF/GX0=",
-        "usagesDigest": "tP9eWo3Rv7OplLKXTa1WnObCfkiCOxyndC9hUVV3uVc=",
+        "usagesDigest": "BE/TJrk9FRH6nUn2CAJw6SLaJL5yluiIHmqYJDyUaxU=",
         "recordedFileInputs": {
-          "@@//MODULE.bazel": "6196a76ac103d486deb29736f5e1b2bd1226e28743a60bffec9e407390aa0cc6",
+          "@@//MODULE.bazel": "0bdfc8d5220ee578b363cd2315f55b080e248c9cc85887a1529e3bd66ce43430",
           "@@rules_rust~~rust_host_tools~rust_host_tools//rust_host_tools": "ENOENT"
         },
         "recordedDirentsInputs": {},

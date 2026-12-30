@@ -53,7 +53,7 @@ one `struct Tex`, a method for each routine  ◄──►  2,016 functions, meth
 
 **To read the Rust**, start with its [documentation](https://mattmarshall.github.io/bigtex/),
 or look at the branch
-[`rust/v0.2.0`](https://github.com/mattmarshall/bigtex/tree/rust/v0.2.0). It has nothing but
+[`rust/v0.3.0`](https://github.com/mattmarshall/bigtex/tree/rust/v0.3.0). It has nothing but
 the generated code, as a Cargo workspace whose modules go by topic, such as
 `tex::memory::nodes` and `tex::paragraph::hyphenate`. The older
 [`rust/v0.0.1`](https://github.com/mattmarshall/bigtex/tree/rust/v0.0.1) has a file for each
@@ -77,14 +77,14 @@ expected, such as the program's name, the list of differences is checked instead
 By hand, `source2e` (1,126 pages), a document with 25 packages, `beamer`, TikZ, and pages
 of 531 PDF files gave TeX Live's files too.
 
-`tex` takes 0.34 s for the 536 pages of `tex.web`, where TeX Live's takes 0.27 s.
+`tex` takes 0.33 s for the 536 pages of `tex.web`, where TeX Live's takes 0.25 s.
 pdfTeX takes one to two times as long as TeX Live's on LaTeX documents, and two and a
 half times when it compresses several megabytes.
 
 ## Limits
 
 - The Rust is faithful, not yet idiomatic. Its routines have the shape of Pascal and C, with
-  their names, and nearly half of TeX's are methods of the whole program, because whatever
+  their names, and a third of TeX's are methods of the whole program, because whatever
   can report an error can reach almost everything. Knuth's macros and his commentary are
   in it, as methods and as documentation.
 - METAFONT passes Knuth's TRAP test, but no test makes a real font with it yet.
@@ -103,7 +103,7 @@ half times when it compresses several megabytes.
 | `rust/texlive_c` | The translation of pdfTeX's C and C++ |
 | `rust/pascal_rt` | The runtime library of the translated Pascal |
 | `rust/regroup` | The names of the topics of each program, for the tool that puts it in order |
-| `rust/export` | What makes the branch `rust/v0.2.0` of the generated Rust |
+| `rust/export` | What makes the branch `rust/v0.3.0` of the generated Rust |
 | `lean/` | The calls of the translator, and a [model of WEB and CWEB](docs/literate.md) with proofs that parsing loses nothing |
 | `cweb/`, `web/` | CWEB built by Bazel, and rules that tangle WEB and CWEB files |
 

@@ -11,7 +11,7 @@ fn main() {
     if !line.is_empty() {
         tex.term_in.bind_bytes((line + "\n").into_bytes());
     }
-    run(&mut tex, Tex::main_program, Tex::entry);
+    tex.run();
     if tex.term_offset > 0 {
         println!();
     }

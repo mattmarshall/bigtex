@@ -7,6 +7,7 @@
 
 mod file;
 mod jump;
+mod kind;
 mod record;
 
 pub use file::{Item, PascalFile, TextFile, stdout};

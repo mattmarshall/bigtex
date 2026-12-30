@@ -4,7 +4,7 @@ Knuth's WEB and from TeX Live's C and C++. See README.md.
 
 module(
     name = "rules_texlive",
-    version = "0.1.0",
+    version = "0.2.0",
     compatibility_level = 1,
 )
 
@@ -18,7 +18,12 @@ bazel_dep(name = "rules_lean", version = "0.7.4")
 # `PascalH`, `Polyglot.Rust.Builders`), and `c_to_rust` is the translator from C
 # and C++ to Rust. The Lean toolchain is pinned to v4.36.0 to match the
 # atlas, because oleans only load in the version that wrote them.
-bazel_dep(name = "rules_lang", version = "0.9.0")
+bazel_dep(name = "rules_lang", version = "0.10.0")
+
+# The Rust sources that go with the translator from WEB: `json_to_rust`, `regroup` and the
+# runtime library `pascal_rt`.
+web_to_rust = use_extension("@rules_lang//rules/web:repositories.bzl", "web_to_rust")
+use_repo(web_to_rust, "polyglot_web_to_rust")
 
 # rules_rust builds the translated programs, and `json_to_rust`, which prints the
 # Rust syntax trees that the translator writes.

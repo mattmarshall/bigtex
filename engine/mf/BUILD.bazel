@@ -1,7 +1,6 @@
 """METAFONT from mf.web: Knuth's TRAP test as a strict gate."""
 
 exports_files([
-    "gftype.ch",
     "trap.ch",
 ])
 

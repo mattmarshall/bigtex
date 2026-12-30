@@ -44,14 +44,21 @@ What the translation does:
   fields of `Tex` and its 329 routines methods, and every crate starts with
   `#![forbid(unsafe_code)]`. The next step divides the struct.
 - **Modules by topic.** Knuth's book has 55 parts, and only one call in five stays inside
-  its part. [`rust/regroup`](../rust/regroup/main.rs) reads a plan,
-  [`tex.plan`](../rust/regroup/plans/tex.plan), that says which parts make a module and
-  which variables belong together, such as those of `Memory` or `Fonts`. The rest is
-  computed: a routine that reaches only one of these structures, itself and through all
+  its part. Polyglot's `regroup` makes a module of each part and a structure of the
+  variables that it declares. A plan,
+  [`tex.plan`](../rust/regroup/plans/tex.plan), gives them better names, such as `Memory`
+  or `Fonts`, joins some, and moves the few variables that Knuth declares early and uses
+  elsewhere. The rest is computed: a routine that reaches only one of these structures, itself and through all
   it calls, becomes its method (`self.memory.link(p)`), one that reaches none becomes a
   function (`badness(t, s)`), and the others stay methods of `Tex`. The program then reads
   its result back, undoes these steps, and stops unless every routine, constant and
   variable is what the translator wrote. The tests run the regrouped programs.
+- **Types for integers.** Pascal's ranges are nearly all `i32` here, but Knuth's names for
+  them say more. The translator finds which integers a program keeps apart, and gives each
+  kind a type: a `Pointer` into `mem`, a `Scaled` dimension, a `CurCmd`. `Pointer + 1` is a
+  `Pointer` and the difference of two is a number; two `Scaled` can be added but not
+  multiplied; a command code can only be compared. The translator checks that the program is
+  the one with plain integers when the types are taken away.
 - **Knuth's macros keep their names.** `tex.web` says `link(p)` for the link
   field of a word of memory. TANGLE replaces it by `mem[p].hh.rh`; here it is a
   method, `self.link(p)`, and `link(p):=q` is `self.set_link(p, q)`. That holds

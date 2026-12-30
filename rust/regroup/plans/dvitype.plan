@@ -8,33 +8,33 @@ mod config | The sizes of DVItype's arrays
   parts 1
 mod chars | The character set, and its conversion to and from ASCII
   parts 2
-  state chars Chars *
+  state chars Chars
 mod dvi | The device-independent file format
   parts 3
 mod dvi::read | Reading bytes from the DVI and TFM files
   parts 4
-  state files Files *
+  state files Files
 mod dvi::pages | Skipping pages
   parts 10
-  state pages Pages *
+  state pages Pages
 mod dvi::postamble | The postamble, and the backpointers
   parts 11 12
-  state postamble Postamble *
+  state postamble Postamble
 mod fonts | The font information
   parts 5
-  state fonts Fonts *
+  state fonts Fonts
 mod fonts::define | Defining fonts
   parts 7
-  state definitions FontDefinitions *
+  state definitions FontDefinitions
 mod options | The questions about the output
   parts 6
-  state options Options *
+  state options Options
 mod output | Low-level output
   parts 8
-  state text TextBuffer * output
+  state text TextBuffer output
 mod symbolic | The translation of a DVI file to symbolic form
   parts 9
-  state symbolic Symbolic *
+  state symbolic Symbolic
 mod job | The main program
   parts 13 14 15
-  state job Job *
+  state job Job

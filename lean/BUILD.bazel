@@ -375,7 +375,6 @@ _WEB_PROGRAMS = {
         "ToRust/Gftype.lean",
         [
             "//corpus:gftype_web",
-            "//corpus:gftype_ch",
         ],
     ),
     "tangle": (

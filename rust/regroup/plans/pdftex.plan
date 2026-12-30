@@ -1,7 +1,6 @@
 # pdfTeX: pdftex.web by topic, and the C and C++ of TeX Live that it calls. See tex.plan.
 about pdfTeX, with e-TeX in it, in Rust, translated from `pdftex.web` and from the C and C++ of TeX Live, and grouped by topic.
 program Tex
-own external
 maybe name_is_local quoted_filename stop_at_space
 
 mod config | The sizes of TeX's arrays, and the check that they agree
@@ -18,37 +17,36 @@ mod system::clock | The date and the time
 mod strings | The string pool
   parts 4
   take POOL
-  state strings StringPool xord xchr str_pool str_start pool_ptr str_ptr init_pool_ptr init_str_ptr pool_file *
+  state strings StringPool xord xchr
 mod strings::chars | The character set, and its conversion to and from ASCII
   parts 2
 mod arith | Arithmetic with scaled dimensions
   parts 7
-  state arith Arithmetic arith_error remainder *
+  state arith Arithmetic
 
 mod arith::random | Random numbers
   parts 7b
-  state random Random *
+  state random Random
 
 mod print | Printing on the terminal and in the transcript
   parts 5
-  state printer Printer output term_out log_file selector dig tally term_offset file_offset trick_buf trick_count first_count write_file write_open write_loc *
+  state printer Printer output term_out write_file write_open write_loc
 mod errors | Error messages and the dialogue with the user
   parts 6
-  state errors ErrorState interaction deletions_allowed set_box_allowed history error_count help_line help_ptr use_err_help interrupt ok_to_interrupt long_help_seen *
+  state errors ErrorState long_help_seen
 
 mod memory | Dynamic memory: the array `mem` and its allocation
   parts 9 11
-  state memory Memory temp_ptr mem lo_mem_max hi_mem_min var_used dyn_used avail mem_end rover *
+  state memory Memory
 mod memory::word | Memory words, and the ways of reading one
   parts 8
-  take TwoHalves FourQuarters MemoryWord
 mod memory::nodes | The nodes of boxes, glue, kerns, penalties and their friends
   parts 10
 mod memory::lists | Destroying and copying lists of nodes
   parts 13 14
 mod memory::show | Showing boxes in the transcript
   parts 12
-  state display BoxDisplay font_in_short_display depth_threshold breadth_max *
+  state display BoxDisplay
 mod memory::tokens | Token lists
   parts 20
 
@@ -56,84 +54,80 @@ mod commands | The command codes, and how commands are shown
   parts 15 21
 mod modes | The semantic nest: which list is being built, and in which mode
   parts 16
-  take ListStateRecord
-  state modes SemanticNest nest nest_ptr max_nest_stack cur_list shown_mode *
+  state modes SemanticNest
 
 mod equivalents | The table of equivalents: every parameter, register and meaning
   parts 17
-  state equivalents Equivalents eqtb xeq_level hash prim prim_used hash_used no_new_control_sequence cs_count old_setting sys_time sys_day sys_month sys_year mag_set *
+  state equivalents Equivalents hash prim prim_used hash_used no_new_control_sequence cs_count mag_set
 mod equivalents::hash | The hash table of control sequences
   parts 18
 mod equivalents::groups | Groups, and what is restored when one ends
   parts 19
-  state groups Groups save_stack save_ptr max_save_stack cur_level cur_group cur_boundary *
+  state groups Groups
 mod equivalents::assign | Assignments, definitions and the other commands of every mode
   parts 49
 
 mod input | Input stacks and states
   parts 22 23
-  take InStateRecord
-  state input Input term_in buffer first last max_buf_stack cur_cmd cur_chr cur_cs cur_tok input_stack input_ptr max_in_stack cur_input in_open open_parens input_file line line_stack scanner_status warning_index def_ref param_stack param_ptr max_param_stack align_state base_ptr par_loc par_token force_eof read_file read_open *
+  state input Input term_in buffer first last max_buf_stack cur_cmd cur_chr cur_cs cur_tok par_loc par_token force_eof read_file read_open
 mod input::files | Opening, reading and closing files
   parts 3
 mod input::names | File names and the job name
   parts 29
-  state files FileNames name_of_file name_length name_is_local cur_name cur_area cur_ext area_delimiter ext_delimiter quoted_filename stop_at_space tex_format_default name_in_progress job_name log_opened output_file_name log_name *
+  state files FileNames name_of_file name_length name_is_local
 mod input::lexer | Getting the next token
   parts 24
 mod input::expand | Expanding the next token: macros, marks and `\csname`
   parts 25
-  state expansion Expansion cur_mark long_state pstack *
+  state expansion Expansion
 mod input::conditionals | Conditional processing
   parts 28
-  state conditionals Conditionals cond_ptr if_limit cur_if if_line skip_line *
+  state conditionals Conditionals
 mod input::scan | Scanning numbers, dimensions, glue and keywords
   parts 26
-  state scanner Scanner cur_val cur_val_level radix cur_order *
+  state scanner Scanner
 mod input::toks | Building token lists
   parts 27
 
 mod fonts | Font metric data
   parts 30
-  state fonts Fonts tfm_file font_info fmem_ptr font_ptr font_check font_size font_dsize font_params font_name font_area font_bc font_ec font_glue font_used hyphen_char skew_char bchar_label font_bchar font_false_bchar char_base width_base height_base depth_base italic_base lig_kern_base kern_base exten_base param_base null_character *
+  state fonts Fonts
 mod dvi | The device-independent file format
   parts 31
 mod dvi::ship | Shipping pages out
   parts 32
-  state dvi DviWriter dvi_file total_pages max_v max_h max_push last_bop dead_cycles doing_leaders c f rule_ht rule_dp rule_wd g lq lr dvi_buf half_buf dvi_limit dvi_ptr dvi_offset dvi_gone down_ptr right_ptr dvi_h dvi_v cur_h cur_v dvi_f cur_s *
+  state dvi DviWriter dvi_file
 
 mod pdf | The memory for PDF
   parts 32a
-  state pdf_memory PdfMemory *
+  state pdf_memory PdfMemory
 mod pdf::output | Writing the PDF file
   parts 32b
-  state pdf_output PdfOutput *
+  state pdf_output PdfOutput
 mod pdf::page | The description of a page
   parts 32c
-  state pdf_page PdfPage *
+  state pdf_page PdfPage
 mod pdf::objects | The cross-reference table and the objects
   parts 32d
-  take ObjEntry
-  state pdf_objects PdfObjects *
+  state pdf_objects PdfObjects
 mod pdf::fonts | Fonts in PDF, and virtual fonts
   parts 32e
-  take VfStackRecord
-  state pdf_fonts PdfFonts * pdf_font_blink pdf_font_elink pdf_font_has_space_char pdf_font_stretch pdf_font_shrink pdf_font_step pdf_font_expand_ratio pdf_font_auto_expand pdf_font_lp_base pdf_font_rp_base pdf_font_ef_base pdf_font_kn_bs_base pdf_font_st_bs_base pdf_font_sh_bs_base pdf_font_kn_bc_base pdf_font_kn_ac_base
+  state pdf_fonts PdfFonts pdf_font_blink pdf_font_elink pdf_font_has_space_char pdf_font_stretch pdf_font_shrink pdf_font_step pdf_font_expand_ratio pdf_font_auto_expand pdf_font_lp_base pdf_font_rp_base pdf_font_ef_base pdf_font_kn_bs_base pdf_font_st_bs_base pdf_font_sh_bs_base pdf_font_kn_bc_base pdf_font_kn_ac_base
 mod pdf::ship | Shipping pages and forms out as PDF
   parts 32f
-  state pdf_ship PdfShip *
+  state pdf_ship PdfShip
 
 mod build | Building boxes and lists
   parts 47
 mod build::control | The chief executive: what each command does in each mode
   parts 46
-  state control MainControl main_f main_i main_j main_k main_p main_s bchar false_bchar cancel_boundary ins_disc cur_box after_token *
+  state control MainControl cur_box after_token
 mod build::pack | Packaging lists into boxes
   parts 33
-  state packing Packing total_stretch total_shrink last_badness adjust_tail pack_begin_line *
+  state packing Packing
 mod build::align | Alignment
   parts 37
-  state alignment Alignment cur_align cur_span cur_loop align_ptr cur_head cur_tail *
+  state alignment Alignment
 
 mod math | The nodes of formulas
   parts 34
@@ -143,34 +137,33 @@ mod math::params | The dimensions of math fonts, and boxes of variable size
   parts 35
 mod math::typeset | Typesetting formulas
   parts 36
-  state math MathStyle empty_field null_delimiter cur_mlist cur_style cur_size cur_mu mlist_penalties cur_f cur_c cur_i magic_offset *
+  state math MathStyle empty_field null_delimiter
 
 mod paragraph | Breaking paragraphs into lines
   parts 38 39
-  state line_breaker LineBreaker just_box passive printed_node pass_number active_width cur_active_width background break_width no_shrink_error_yet cur_p second_pass final_pass threshold minimal_demerits minimum_demerits best_place best_pl_line disc_width easy_line last_special_line first_width second_width first_indent second_indent best_bet fewest_demerits best_line actual_looseness line_diff *
+  state line_breaker LineBreaker
 mod paragraph::hyphenate | Hyphenating a word
   parts 40 41
-  state hyphenator Hyphenator hc hn ha hb hf hu hyf_char cur_lang init_cur_lang l_hyf r_hyf init_l_hyf init_r_hyf hyf_bchar hyf init_list init_lig init_lft hyphen_passed cur_l cur_r cur_q lig_stack ligature_present lft_hit rt_hit *
+  state hyphenator Hyphenator
 mod paragraph::patterns | The hyphenation patterns
   parts 42 43
-  state patterns Patterns trie hyf_distance hyf_num hyf_next op_start hyph_word hyph_list hyph_count trie_op_hash trie_used trie_op_lang trie_op_val trie_op_ptr trie_c trie_o trie_l trie_r trie_ptr trie_hash trie_taken trie_min trie_max trie_not_ready *
+  state patterns Patterns
 
 mod page | The page builder
   parts 45
-  state page PageBuilder best_height_plus_depth page_tail page_contents page_max_depth best_page_break least_page_cost best_size page_so_far last_glue last_penalty last_kern insert_penalties output_active *
+  state page PageBuilder best_height_plus_depth
 mod page::split | Breaking vertical lists into pages
   parts 44
 
 mod extensions | `\write`, `\special` and the other extensions, with those of pdfTeX
   parts 53 54
-  take DestNameEntry PdfLinkStackRecord
-  state extensions Extensions *
+  state extensions Extensions
 mod etex | The extended features of e-TeX
   parts 53a
-  state etex Etex *
+  state etex Etex
 mod job | A run of TeX, from its start to its end
   parts 51 55
-  state job Job bad format_ident fmt_file ready_already *
+  state job Job bad format_ident fmt_file
 mod job::format | Format files
   parts 50
 mod job::debug | The debugging dialogue

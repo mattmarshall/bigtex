@@ -8,32 +8,30 @@ mod config | The sizes of PLtoTF's arrays
   parts 1
 mod format | Property lists, and the TFM file that they describe
   parts 2
-  state files Files *
+  state files Files
 mod input | Reading the property list by lines
   parts 3
-  state input Input *
+  state input Input
 mod input::scan | Basic scanning
   parts 4
-  state scanner Scanner *
+  state scanner Scanner
 mod input::names | Scanning property names
   parts 5
-  state names Names *
+  state names Names
 mod input::numbers | Scanning numeric data
   parts 6
-  take FourBytes
-  state numbers Numbers *
+  state numbers Numbers
 mod properties | The values of the properties
   parts 7
-  state properties Properties *
+  state properties Properties
 mod properties::read | Reading the property list
   parts 8
-  state reader Reader *
+  state reader Reader
 mod check | Checking and massaging the values
   parts 9
-  state check Check *
+  state check Check
 mod output | Writing the TFM file
   parts 10
-  take LabelTable
-  state output Output * output
+  state output Output output
 mod job | The main program
   parts 11 12 13

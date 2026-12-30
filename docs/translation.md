@@ -48,9 +48,10 @@ What the translation does:
   variables that it declares. A plan,
   [`tex.plan`](../rust/regroup/plans/tex.plan), gives them better names, such as `Memory`
   or `Fonts`, joins some, and moves the few variables that Knuth declares early and uses
-  elsewhere. The rest is computed: a routine that reaches only one of these structures, itself and through all
-  it calls, becomes its method (`self.memory.link(p)`), one that reaches none becomes a
-  function (`badness(t, s)`), and the others stay methods of `Tex`. The program then reads
+  elsewhere. The rest is computed from what a routine reaches, itself and through all it
+  calls. One that reaches a single structure becomes its method (`self.memory.link(p)`), one
+  that reaches two or three becomes a method of one and takes the others as parameters, and
+  one that reaches none becomes a function (`badness(t, s)`). The others stay methods of `Tex`. The program then reads
   its result back, undoes these steps, and stops unless every routine, constant and
   variable is what the translator wrote. The tests run the regrouped programs.
 - **Types for integers.** Pascal's ranges are nearly all `i32` here, but Knuth's names for
@@ -76,7 +77,13 @@ What the translation does:
   another is defined. Format files do not depend on the machine.
 - **Every `goto` is structured.** A jump forward leaves a labeled block, a jump
   back continues a labeled loop, a jump to the end of a routine returns, and
-  jumps that cross become a `match` in a loop. `jump_out` unwinds to `main`.
+  jumps that cross become a `match` in a loop.
+- **Leaving early is a `Result`.** `jump_out` is a `goto` out of every routine that is
+  running. A routine that can end that way returns `Result<T, Exit>`, and its callers hand
+  the exit on with `?`. `overflow`, `fatal_error` and `confusion` never return, so they go up
+  as values, such as `Exit::Overflow(s, n)`, and run in `go_on` when their callers are gone.
+  The translator undoes this and stops if the program is not the one it began with. The
+  translated C of pdfTeX has no `Result`, so an exit through it still unwinds.
 - **Storage is as narrow as the range.** `array [0..255] of 0..65535` is
   `Box<[u16]>`. Arithmetic is `i32`.
 

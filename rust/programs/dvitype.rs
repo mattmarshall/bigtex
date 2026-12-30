@@ -9,5 +9,5 @@ fn main() {
     dvitype.dvi_file.bind(dvi);
     dvitype.term_in.bind_terminal();
     dvitype.term_out.bind_errors();
-    run(&mut dvitype, Dvitype::main_program, Dvitype::entry);
+    dvitype.run();
 }

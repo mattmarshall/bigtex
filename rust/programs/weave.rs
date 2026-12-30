@@ -5,7 +5,7 @@ fn main() {
     weave.web_file.bind(web);
     weave.change_file.bind(change);
     weave.tex_file.bind(tex);
-    run(&mut weave, Weave::main_program, Weave::entry);
+    weave.run();
     println!();
     // Leaving this way runs no destructors, and the files are closed by theirs.
     let failed = weave.history > HARMLESS_MESSAGE;

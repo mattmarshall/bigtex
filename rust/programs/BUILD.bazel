@@ -87,6 +87,7 @@ exports_files([
         ("etex_trip", "tex.rs", None),
         ("etex_etrip", "tex.rs", None),
         ("mf", "mf.rs", "mf"),
+        ("mf_trap", "mf.rs", "mf"),
     ]
 ]
 
@@ -106,3 +107,11 @@ exports_files([
         "dvitype",
     ]
 ]
+
+# GFtype is here for the TRAP test only, so its code is not published and has no plan.
+web_rust_binary(
+    name = "gftype",
+    srcs = ["args.rs"],
+    json = "//lean:gftype_rust_json",
+    main = "gftype.rs",
+)

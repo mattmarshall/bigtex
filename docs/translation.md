@@ -24,6 +24,7 @@ tex.rs  +  rust/pascal_rt  +  a few files of rust/programs  →  the `tex` binar
 ```
 bazel build //rust/programs:all       # tex, etex, pdftex, mf, tangle, weave, pltotf, tftopl, dvitype, and the test versions
 bazel test  //engine/tex:all          # Knuth's TRIP test, every file identical, and TeX Live's sizes
+bazel test  //engine/mf:trap_test     # Knuth's TRAP test of METAFONT, every file identical
 bazel test  //engine/etex:all         # the same by e-TeX, and the e-TRIP test
 bazel test  //engine/pdftex:all       # the same by pdfTeX, its own primitives, and PDF files
 bazel test  //engine/plain:web_test   # tex.web and mf.web typeset, 1035 pages, against TeX Live
@@ -78,6 +79,10 @@ How it is checked:
   `tripin.log`, `trip.log`, the terminal output, `tripos.tex` and the DVI file
   (as DVItype lists it) must be byte for byte what Knuth's TeX wrote. PLtoTF,
   TFtoPL and DVItype are translated from their WEB sources too.
+- `//engine/mf:trap_test` runs the TRAP test as `trapman.tex` describes it, on `mf.web`
+  with `engine/mf/trap.ch`. `trapin.log`, `trap.log`, the terminal output, the GF file
+  (as GFtype lists it) and the TFM file (as TFtoPL does) must be byte for byte what
+  Knuth's METAFONT wrote. GFtype is translated too, for this test.
 - `//engine/tex:big_test` typesets a file that needs TeX Live's sizes, and the
   DVI file must be the one TeX Live wrote; see below.
 - `//engine/plain:web_test` typesets the programs themselves. WEAVE, translated

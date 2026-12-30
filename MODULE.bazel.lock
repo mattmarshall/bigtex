@@ -377,7 +377,7 @@
     },
     "//engine:extensions.bzl%engine": {
       "general": {
-        "bzlTransitiveDigest": "SFfW2anKNpmRmlJWtrPvIVGscyVK3e+TKsXAbaf6rcU=",
+        "bzlTransitiveDigest": "DJxIBZE1yZyshqrpSAL2KpYkOXnKW8+DuVDWoAQAu1g=",
         "usagesDigest": "FjzK4a+xMJ7/atmzaIYQ0INv+DPaycQWpvSWg1roKQk=",
         "recordedFileInputs": {},
         "recordedDirentsInputs": {},
@@ -601,6 +601,105 @@
               ],
               "sha256": "ea7447c7a8f2de278d2f84474f22c48c9d8a0059d7e16edd578d0bbe7077b47f",
               "downloaded_file_path": "tripos.tex"
+            }
+          },
+          "engine_gftype_web": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/gftype.web"
+              ],
+              "sha256": "5cf0a9953d4c1cee8c941c728cabd2ad8bfee3509d38e25729bbe2c06db98f21",
+              "downloaded_file_path": "gftype.web"
+            }
+          },
+          "engine_trap_mf": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/triptrap/trap.mf"
+              ],
+              "sha256": "22b254232d1d2e0ff1789514630efd27796d8efa175e5e48de9d8520efcf130c",
+              "downloaded_file_path": "trap.mf"
+            }
+          },
+          "engine_trap1_in": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/triptrap/mftrap1.in"
+              ],
+              "sha256": "e9b47f3a3a3808f447cf17b5fac0f1499cbfca77dbf038bacc9432db8a7596e3",
+              "downloaded_file_path": "mftrap1.in"
+            }
+          },
+          "engine_trap2_in": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/triptrap/mftrap2.in"
+              ],
+              "sha256": "f51e99251d746480547dd4614323fb8ff2b6753ac4288e605df18b5e955abbb3",
+              "downloaded_file_path": "mftrap2.in"
+            }
+          },
+          "engine_trapin_log": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/triptrap/mftrapin.log"
+              ],
+              "sha256": "d1f19ac54cc51e08ec8bc8ab8b3a1a5456bc1606743813a33de85f1a008417cd",
+              "downloaded_file_path": "mftrapin.log"
+            }
+          },
+          "engine_trap_log": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/triptrap/mftrap.log"
+              ],
+              "sha256": "74cab955c5e59aa61832455ecd858e18a96d87a55b32b0997236a3f654b2ffce",
+              "downloaded_file_path": "mftrap.log"
+            }
+          },
+          "engine_trap_fot": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/triptrap/mftrap.fot"
+              ],
+              "sha256": "54f3463fe174c65e8bfc98aa6bf571e56e5b0e9d6ed13d232d1cbf888d544a70",
+              "downloaded_file_path": "mftrap.fot"
+            }
+          },
+          "engine_trap_typ": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/triptrap/trap.typ"
+              ],
+              "sha256": "70ec360bb63ee34a9f52a62b7e7955854c8ad89696249a3edff45a6387accef9",
+              "downloaded_file_path": "trap.typ"
+            }
+          },
+          "engine_trap_pl": {
+            "bzlFile": "@@bazel_tools//tools/build_defs/repo:http.bzl",
+            "ruleClassName": "http_file",
+            "attributes": {
+              "urls": [
+                "https://raw.githubusercontent.com/TeX-Live/texlive-source/37f4ceb41688570898f256c013a4657b19da9135/texk/web2c/triptrap/mftrap.pl"
+              ],
+              "sha256": "bc75c721f9e462ca5716fc729483b07bd377a0bc25e09d2e4187f5bad1abdd4c",
+              "downloaded_file_path": "mftrap.pl"
             }
           },
           "engine_cmr10_tfm": {
@@ -1401,7 +1500,7 @@
         "bzlTransitiveDigest": "VWoa/TywAIDslEa8F7mSyc8SAOnDR5laohv8JAF/GX0=",
         "usagesDigest": "jcgAKkaiDJ0rULBtdyac1aMEyEbr43YksvgI5Eud7AU=",
         "recordedFileInputs": {
-          "@@//MODULE.bazel": "a5bbf8832d00a92d9b9eef65123f2ed8851c94eeafd7fb83e1283d8939c7f580",
+          "@@//MODULE.bazel": "af9c2b88c65f82efb08b934ddac9b9d916354160700c919a9ff78bba27659ed4",
           "@@rules_rust~~rust_host_tools~rust_host_tools//rust_host_tools": "ENOENT"
         },
         "recordedDirentsInputs": {},

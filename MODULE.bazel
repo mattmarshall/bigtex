@@ -112,6 +112,16 @@ use_repo(
     "engine_trip_typ",
     "engine_tripin_log",
     "engine_tripos_tex",
+    # GFtype, and Knuth's TRAP test of METAFONT.
+    "engine_gftype_web",
+    "engine_trap1_in",
+    "engine_trap2_in",
+    "engine_trap_fot",
+    "engine_trap_log",
+    "engine_trap_mf",
+    "engine_trap_pl",
+    "engine_trap_typ",
+    "engine_trapin_log",
     # A font for the test of TeX Live's sizes.
     "engine_cmr10_tfm",
     # e-TeX's change file and the e-TRIP test.

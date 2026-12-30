@@ -364,6 +364,20 @@ _WEB_PROGRAMS = {
         "ToRust/Mf.lean",
         ["//corpus:mf_web"],
     ),
+    "mf_trap": (
+        "ToRust/MfTrap.lean",
+        [
+            "//corpus:mf_web",
+            "//corpus:mf_trap_ch",
+        ],
+    ),
+    "gftype": (
+        "ToRust/Gftype.lean",
+        [
+            "//corpus:gftype_web",
+            "//corpus:gftype_ch",
+        ],
+    ),
     "tangle": (
         "ToRust/Tangle.lean",
         ["//corpus:tangle_web"],

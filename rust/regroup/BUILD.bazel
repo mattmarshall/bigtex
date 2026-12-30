@@ -1,7 +1,8 @@
-"""`regroup` puts a translated program in order by topic. See main.rs.
+"""`regroup` puts a translated program in order by topic. It is a part of Polyglot.
 
-plans/NAME.plan says which topics the program NAME has, and plans/tex.plan what a plan
-can say.
+plans/NAME.plan has the names of the topics of the program NAME, and the few variables that
+do not stay where the program declares them. @polyglot_web_to_rust//:regroup.md says what a
+plan can say.
 """
 
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
@@ -12,7 +13,7 @@ exports_files(glob(["plans/*.plan"]))
 
 rust_binary(
     name = "regroup",
-    srcs = ["main.rs"],
+    srcs = ["@polyglot_web_to_rust//:regroup.rs"],
     edition = "2021",
     deps = [
         "@tex_rust_crates//:prettyplease",

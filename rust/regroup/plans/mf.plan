@@ -7,130 +7,128 @@ mod config | The sizes of METAFONT's arrays, and the check that they agree
 mod strings | The string pool
   parts 4
   take POOL
-  state strings StringPool *
+  state strings StringPool
 mod strings::chars | The character set, and its conversion to and from ASCII
   parts 2
-  state chars Chars *
+  state chars Chars
 mod arith | Arithmetic with scaled numbers
   parts 7
-  state arith Arithmetic *
+  state arith Arithmetic
 mod arith::functions | Square roots, logarithms, sines and random numbers
   parts 8
-  state functions Functions *
+  state functions Functions
 mod print | Printing on the terminal and in the transcript
   parts 5
-  state printer Printer *
+  state printer Printer
 mod errors | Error messages and the dialogue with the user
   parts 6
-  state errors ErrorState * bad
+  state errors ErrorState bad
 mod memory | Dynamic memory: the array `mem` and its allocation
   parts 10 11
-  state memory Memory *
+  state memory Memory
 mod memory::word | Memory words, and the ways of reading one
   parts 9
-  take TwoHalves FourQuarters MemoryWord
 mod memory::tokens | Token lists
   parts 14
-  state token_lists TokenLists *
+  state token_lists TokenLists
 mod symbols | The hash table of symbolic tokens and their equivalents
   parts 13
-  state symbols Symbols *
+  state symbols Symbols
 mod symbols::commands | The command codes and the internal quantities
   parts 12
-  state internals Internals *
+  state internals Internals
 mod symbols::groups | Groups, and what is restored when one ends
   parts 16
-  state groups Groups *
+  state groups Groups
 mod variables | Data structures for variables
   parts 15
-  state variables Variables *
+  state variables Variables
 mod input | Input stacks and states
   parts 31 32
-  take InStateRecord
-  state input Input * buffer first last max_buf_stack term_in term_out
+  state input Input buffer first last max_buf_stack term_in term_out
 mod input::files | Opening, reading and closing files
   parts 3
 mod input::names | File names and the job name
   parts 38
-  state files FileNames * name_of_file name_length output
+  state files FileNames name_of_file name_length output
 mod input::lexer | Getting the next token
   parts 30 33
-  state scanner Scanner *
+  state scanner Scanner
 mod input::macros | Scanning macro definitions
   parts 34
-  state macros MacroScanner *
+  state macros MacroScanner
 mod input::expand | Expanding the next token
   parts 35
 mod input::conditionals | Conditional processing
   parts 36
-  state conditionals Conditionals *
+  state conditionals Conditionals
 mod input::loops | Iterations
   parts 37
-  state loops Loops *
+  state loops Loops
 mod paths | Data structures for paths
   parts 17
-  state paths Paths *
+  state paths Paths
 mod paths::controls | Choosing control points
   parts 18
-  state controls ControlPoints *
+  state controls ControlPoints
 mod paths::moves | Generating discrete moves
   parts 19
-  state moves Moves *
+  state moves Moves
 mod paths::octants | Subdivision into octants
   parts 21
-  state octants Octants *
+  state octants Octants
 mod paths::intersections | Direction and intersection times
   parts 26
-  state intersections Intersections *
+  state intersections Intersections
 mod edges | Edge structures: the pixels of a picture
   parts 20
-  state edges Edges *
+  state edges Edges
 mod edges::fill | Filling a contour
   parts 22
-  state fill Fill *
+  state fill Fill
 mod edges::display | Online graphic output
   parts 27
-  state display Display *
+  state display Display
 mod pens | Polygonal pens
   parts 23
 mod pens::envelope | Filling an envelope
   parts 24
-  state envelope Envelope *
+  state envelope Envelope
 mod pens::ellipse | Elliptical pens
   parts 25
 mod equations | Dynamic linear equations
   parts 28
-  state equations Equations *
+  state equations Equations
 mod equations::nonlinear | Dynamic nonlinear equations
   parts 29
 mod parser | Parsing expressions
   parts 39
-  state parser Parser *
+  state parser Parser
 mod parser::primary | Parsing primary expressions
   parts 40
 mod parser::secondary | Parsing secondary and higher expressions
   parts 41
 mod parser::operations | Doing the operations
   parts 42
-  state transform Transform *
+  state transform Transform
 mod statements | Statements and declarations
   parts 43
 mod statements::commands | Commands
   parts 44
-  state commands Commands *
+  state commands Commands
 mod output | Shipping characters out
   parts 47
-  state gf GfWriter *
+  state gf GfWriter
 mod output::metrics | Font metric data: the TFM file
   parts 45
-  state metrics Metrics *
+  state metrics Metrics
 mod output::format | The generic font file format
   parts 46
 mod job | The main program
   parts 49 51 52
-  state job Job * ready_already
+  state job Job
 mod job::format | Dumping and undumping the tables
   parts 48
-  state base BaseFile *
+  state base BaseFile
 mod job::debug | Debugging
   parts 50

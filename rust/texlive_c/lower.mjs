@@ -24,10 +24,13 @@ export function lower({ units, reader, inputs }) {
     const array = /^Box<\[(.*)\]>$|^\[(.*); .*\]$/.exec(type);
     variables[web2c(name)] = { place: "self." + name, type: array ? array[1] ?? array[2] : type, array: !!array };
   }
-  for (const [, name, params, returns] of tex.matchAll(/^ +pub fn (\w+)\(&mut self(?:, )?(.*?)\)(?: -> (.*?))? \{$/gm)) {
-    const types = params ? params.split(/, (?=(?:mut )?\w+: )/).map(param => param.split(": ")[1]) : [];
+  for (const [, name, params, returns] of tex.matchAll(/^ +pub fn (\w+)\(\s*&mut self,?\s*([^{}]*?),?\s*\)(?: -> (.*?))? \{$/gm)) {
+    const types = params ? params.replace(/\s+/g, " ").split(/, (?=(?:mut )?\w+: )/).map(param => param.split(": ")[1]) : [];
     functions[web2c(name)] = functions["z" + web2c(name)] = { call: "self." + name, params: types, returns };
   }
+
+  // The types of quantities, such as `Pointer`. The C has numbers.
+  const kinds = Object.fromEntries([...tex.matchAll(/^pub struct (\w+)\(pub (\w+)\);$/gm)].map(([, name, type]) => [name, type]));
 
   // Variables that are not in pdftex.web, or that the C sees otherwise.
   const constants = Object.fromEntries([...tex.matchAll(/^ *pub const (\w+): (\w+) = /gm)].map(([, name, type]) => [name, type]));
@@ -74,7 +77,7 @@ export function lower({ units, reader, inputs }) {
     // These have a part that pdftex_externals.rs does itself.
     skip: new Set([...own, "writestreamlength", "allocvffnts"]),
     taken: new Set([...(tex + byHand).matchAll(/^ +(?:pub )?fn (\w+)/gm)].map(([, name]) => name)),
-    outside: { variables, functions },
+    outside: { variables, functions, kinds },
     texts: [...externals.matchAll(/c!\(b"(.*?)"\)/g)].map(([, text]) => Buffer.from(text)),
   });
   const failures = [...c.failures, ...lowered.failures];

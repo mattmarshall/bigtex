@@ -8,56 +8,54 @@ mod config | The sizes of WEAVE's arrays
   parts 1
 mod chars | The character set, and its conversion to and from ASCII
   parts 2
-  state chars Chars *
+  state chars Chars
 mod files | The files, and reading them by lines
   parts 3
-  state files Files * output
+  state files Files output
 mod errors | Error messages, and how the run went
   parts 4
-  state errors ErrorState * history
+  state errors ErrorState history
 mod names | The tables of names, cross references and tokens
   parts 5
-  take Xmem
-  state names Names *
+  state names Names
 mod names::identifiers | Searching for identifiers
   parts 6
-  state identifiers Identifiers *
+  state identifiers Identifiers
 mod names::reserved | The table of reserved words
   parts 7
-  state reserved Reserved *
+  state reserved Reserved
 mod names::modules | Searching for module names
   parts 8
-  state module_names ModuleNames *
+  state module_names ModuleNames
 mod input | Reading the WEB file and the change file
   parts 9
-  state input Input *
+  state input Input
 mod input::lexer | Getting the next token
   parts 10
-  state lexer Lexer *
+  state lexer Lexer
 mod phases | The main program and its three phases
   parts 20 21 22 23
 mod phases::one | Phase one: the cross references
   parts 11
-  state phase_one PhaseOne *
+  state phase_one PhaseOne
 mod phases::two | Phase two: the text
   parts 18
-  state phase_two PhaseTwo *
+  state phase_two PhaseTwo
 mod phases::three | Phase three: the index
   parts 19
-  state phase_three PhaseThree *
+  state phase_three PhaseThree
 mod output | Writing the TeX file
   parts 12
-  state output Output *
+  state output Output
 mod output::copy | Copying TeX material
   parts 13
 mod output::tokens | Output of tokens
   parts 17
-  take OutputState
-  state stacks Stacks *
+  state stacks Stacks
 mod parser | Parsing Pascal
   parts 14
 mod parser::productions | The productions
   parts 15
-  state scraps Scraps *
+  state scraps Scraps
 mod parser::scraps | Making scraps of tokens
   parts 16

@@ -78,15 +78,17 @@ impl Tex {
     /// code keeps string numbers in 16 bits.
     fn string(&self, s: impl Into<i32>) -> &[u8] {
         let s = s.into();
-        &self.str_pool[self.str_start[s as usize] as usize..self.str_start[s as usize + 1] as usize]
+        // The TRIP program has smaller integers here.
+        let start = |s: i32| i32::from(self.str_start[s as usize]) as usize;
+        &self.str_pool[start(s)..start(s + 1)]
     }
 
     /// Whether the pool has room for `n` more characters and one to spare.
     /// When it has not, the pool is made full, and TeX reports that as soon
     /// as it asks for room itself.
     fn pool_has_room(&mut self, n: usize) -> bool {
-        if self.pool_ptr as usize + n >= POOL_SIZE as usize {
-            self.pool_ptr = POOL_SIZE;
+        if self.pool_ptr.index() + n >= POOL_SIZE as usize {
+            self.pool_ptr = PoolPointer(POOL_SIZE);
             return false;
         }
         true
@@ -95,7 +97,7 @@ impl Tex {
     /// Add some text to the string that is being made, if there is room.
     fn append_text(&mut self, text: &[u8]) {
         if self.pool_has_room(text.len()) {
-            self.str_pool[self.pool_ptr as usize..][..text.len()].copy_from_slice(text);
+            self.str_pool[self.pool_ptr.index()..][..text.len()].copy_from_slice(text);
             self.pool_ptr += text.len() as i32;
         }
     }
@@ -492,7 +494,7 @@ impl External for Tex {
 
     /// Make room for one more font inside a virtual font.
     fn allocvffnts(&mut self) {
-        let n = self.vf_nf as usize + 1;
+        let n = self.vf_nf.index() + 1;
         if n > self.vf_e_fnts.len() {
             self.vf_e_fnts = resized(take(&mut self.vf_e_fnts), n + FONT_MAX as usize);
             self.vf_i_fnts = resized(take(&mut self.vf_i_fnts), n + FONT_MAX as usize);

@@ -1,6 +1,5 @@
 """`json_to_rust` prints a Rust syntax tree in syn-serde's JSON form as formatted
-Rust source. It reads a file, or `-` for standard input. rules_lang has the same
-program as `rust_ast_io`.
+Rust source. It reads a file, or `-` for standard input. It is a part of Polyglot.
 """
 
 load("@rules_rust//rust:defs.bzl", "rust_binary")
@@ -9,7 +8,7 @@ package(default_visibility = ["//visibility:public"])
 
 rust_binary(
     name = "json_to_rust",
-    srcs = ["src/main.rs"],
+    srcs = ["@polyglot_web_to_rust//:json_to_rust.rs"],
     edition = "2021",
     deps = [
         "@tex_rust_crates//:prettyplease",

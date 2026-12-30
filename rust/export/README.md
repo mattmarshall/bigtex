@@ -21,7 +21,9 @@ of the generated code. The commit messages name the commit of `main` they come f
 
 The same documentation is at <https://mattmarshall.github.io/bigtex/>. The branch
 [`rust/v0.0.1`](https://github.com/mattmarshall/bigtex/tree/rust/v0.0.1) has the programs in
-the order of the books, with a file for each part.
+the order of the books, with a file for each part, and
+[`rust/v0.1.0`](https://github.com/mattmarshall/bigtex/tree/rust/v0.1.0) has them by topic, but
+with `i32` for every integer.
 
 In `tex` and `pdftex` the modules `system::clock`, `system::search` and `system::regex`, and
 what joins the C to TeX, are written by hand too, and so are `args.rs` and the `main`

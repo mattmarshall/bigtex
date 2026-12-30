@@ -111,7 +111,6 @@ genrule(
         ("pdftex_external_ch", "//engine/pdftex:external.ch", "pdftex_external.ch"),
         ("pdftex_everyday_ch", "//engine/pdftex:everyday.ch", "pdftex_everyday.ch"),
         ("pdftex_trip_ch", "//engine/pdftex:trip.ch", "pdftex_trip.ch"),
-        ("gftype_ch", "//engine/mf:gftype.ch", "gftype.ch"),
         ("mf_trap_ch", "//engine/mf:trap.ch", "mf_trap.ch"),
         ("weave_sizes_ch", "//engine/weave:sizes.ch", "weave_sizes.ch"),
     ]

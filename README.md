@@ -53,7 +53,7 @@ one `struct Tex`, a method for each routine  ◄──►  2,016 functions, meth
 
 **To read the Rust**, start with its [documentation](https://mattmarshall.github.io/bigtex/),
 or look at the branch
-[`rust/v0.3.0`](https://github.com/mattmarshall/bigtex/tree/rust/v0.3.0). It has nothing but
+[`rust/v0.4.0`](https://github.com/mattmarshall/bigtex/tree/rust/v0.4.0). It has nothing but
 the generated code, as a Cargo workspace whose modules go by topic, such as
 `tex::memory::nodes` and `tex::paragraph::hyphenate`. The older
 [`rust/v0.0.1`](https://github.com/mattmarshall/bigtex/tree/rust/v0.0.1) has a file for each
@@ -103,7 +103,7 @@ half times when it compresses several megabytes.
 | `rust/texlive_c` | The translation of pdfTeX's C and C++ |
 | `rust/pascal_rt` | The runtime library of the translated Pascal |
 | `rust/regroup` | The names of the topics of each program, for the tool that puts it in order |
-| `rust/export` | What makes the branch `rust/v0.3.0` of the generated Rust |
+| `rust/export` | What makes the branch `rust/v0.4.0` of the generated Rust |
 | `lean/` | The calls of the translator, and a [model of WEB and CWEB](docs/literate.md) with proofs that parsing loses nothing |
 | `cweb/`, `web/` | CWEB built by Bazel, and rules that tangle WEB and CWEB files |
 

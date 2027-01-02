@@ -72,9 +72,10 @@ What the translation does:
   ends with its section number, such as §123. A module has the text of its parts, and where
   the text names a routine or a variable, the name is a link. TeX that Markdown cannot show, such as an
   alignment, stays as it is in a code block.
-- **`memory_word` is bytes.** A record with variants becomes a byte array with
-  an accessor pair for each field, so reading a word one way after writing it
-  another is defined. Format files do not depend on the machine.
+- **`memory_word` is a structure.** A record with variants becomes a `struct` with the fields
+  of one of them: `MemoryWord` has `hh`, a `TwoHalves` with `rh` and `lh`. The fields of the
+  other variants, such as `int()` and `gr()`, are methods on the same bits, so reading a word
+  one way after writing it another is defined. Format files do not depend on the machine.
 - **Every `goto` is structured.** A jump forward leaves a labeled block, a jump
   back continues a labeled loop, a jump to the end of a routine returns, and
   jumps that cross become a `match` in a loop.

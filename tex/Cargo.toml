@@ -1,0 +1,9 @@
+[package]
+name = "tex"
+version = "0.4.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+publish = false
+
+[dependencies]
+pascal_rt = { path = "../pascal_rt" }

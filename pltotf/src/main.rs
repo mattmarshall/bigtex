@@ -1,0 +1,10 @@
+use pltotf::Pltotf;
+use pltotf::args::arguments;
+
+fn main() {
+    let [pl, tfm] = arguments("pltotf FILE.pl FILE.tfm");
+    let mut pltotf = Pltotf::default();
+    pltotf.files.pl_file.bind(pl);
+    pltotf.files.tfm_file.bind(tfm);
+    pltotf.run();
+}
